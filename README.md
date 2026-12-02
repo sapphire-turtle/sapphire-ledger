@@ -37,9 +37,7 @@ Download the installer for your platform from the [latest release](https://githu
 `sapphire-ledger-desktop_<version>_x64-setup.exe` (Windows), `sapphire-ledger-desktop_<version>_aarch64.dmg` (macOS) or
 `sapphire-ledger-desktop_<version>_x86_64.AppImage` (Linux). It puts `sapphire-ledger` on your `PATH` and keeps itself up to
 date; its first start asks to keep the app server running in the background, for the MCP
-server and HTTP clients while the window is closed. Sync goes through Sapphire Bridge,
-which has an installer of its own on
-[sapphire-framework's latest release](https://github.com/sapphire-turtle/sapphire-framework/releases/latest) (`sapphire-bridge-desktop-*`).
+server and HTTP clients while the window is closed.
 
 ### Headless: install script
 
@@ -55,9 +53,7 @@ curl -fsSL https://raw.githubusercontent.com/sapphire-turtle/sapphire-ledger/mai
 
 This installs `sapphire-ledger` into `~/.local/bin`, after checking the download against its
 SHA-256 and, when [minisign](https://jedisct1.github.io/minisign/) is on `PATH`, its signature.
-It does not install `sapphire-bridge`, which the app syncs through: on a host that syncs,
-install it with [sapphire-framework's script](https://github.com/sapphire-turtle/sapphire-framework/tree/main/install) as well. The options are the same as
-that script's.
+The options are those of [sapphire-framework's script](https://github.com/sapphire-turtle/sapphire-framework/tree/main/install).
 
 ### Headless: cargo-binstall or cargo
 
@@ -102,9 +98,9 @@ sapphire-ledger/
 The data model, validation, write path and MCP server work. Either edition
 puts one command on PATH, `sapphire-ledger`: the ledger's own verbs, and the
 [sapphire-framework](https://github.com/sapphire-turtle/sapphire-framework)
-app-server verbs beside them (`serve`, `status`, `service`, `workspace`,
-`api-key`, `config`, `mcp`, …); the workgroup, its devices and embedding are
-`sapphire-bridge`'s (`sapphire-bridge workgroup|device|embedding`). With the server
+app-server verbs beside them (`serve`, `status`, `service`, `workspace`, `device`,
+`api-key`, `config`, `mcp`, …); another device joins the workspace with
+`sapphire-ledger workspace join <ticket>` and a ticket from `device invite`. With the server
 running (`sapphire-ledger serve`, or `sapphire-ledger service install`), point an MCP
 client at `sapphire-ledger mcp` to read and record entries over stdio, or turn
 on its `/mcp` in `config.toml` (`[http.mcp] enabled`) and reach it over HTTP with an API key

@@ -7,9 +7,8 @@
 //! (`workspace init|select|show|move|remove`), signals and the log file.
 //! This crate adds what is the ledger's own:
 //!
-//! - **sync**, through the host's `sapphire-bridge`. A bridge that is not
-//!   running is not fatal: the server serves its workspace without sync and
-//!   picks the bridge up once it starts, or again after it restarts.
+//! - **sync**, over the app's own endpoint: the server is this device's sync
+//!   node for its workspace, with the workspace's other devices.
 //! - **the ledger's methods** (`sapphire-ledger.*`), which its MCP tools call:
 //!   the framework serves those tools on stdio (`sapphire-ledger mcp`) and, when
 //!   `config.toml`'s `[http.mcp]` turns it on, at `/mcp` on the server's HTTP
@@ -27,11 +26,9 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use sapphire_framework::ipc::ManagedBy;
 use sapphire_framework::server::{
-    AppFiles, AppServer, AppSettings, BridgeConnector, FieldError, HttpConfig, ReleaseSource,
-    SERVER_CONFIG_FILE, ServerConfig, SettingDef, Settings, Staged, StatusRow, SyncRuntime,
-    WorkspaceHost, serve_restarting,
+    AppFiles, AppServer, AppSettings, FieldError, HttpConfig, ReleaseSource, SERVER_CONFIG_FILE,
+    ServerConfig, SettingDef, Settings, Staged, StatusRow, WorkspaceHost, serve_restarting,
 };
 use sapphire_ledger_core::{LEDGER_CTX, LedgerState};
 
@@ -85,7 +82,7 @@ pub fn build_oneshot(edition: Edition) -> AppServer {
 /// The ledger's server, without sync: the framework's server with the
 /// ledger's methods, its MCP tools, and its HTTP port.
 ///
-/// [`run`] adds the bridge; a test runs this as it is.
+/// [`run`] adds sync; a test runs this as it is.
 pub fn build(edition: Edition) -> AppServer {
     let server = build_oneshot(edition).http_listen(default_http_addr());
     let ledger = Arc::new(CurrentLedger::new(Arc::clone(server.host())));
@@ -209,14 +206,12 @@ impl CurrentLedger {
 }
 
 /// The ledger's server as `serve` runs it, for one round of
-/// [`serve_restarting`]: [`build`] with sync through the host's bridge and the
-/// `mcp` status row.
+/// [`serve_restarting`]: [`build`] with sync over the app's own endpoint and the
+/// `mcp` status row. `edition` is the one running it.
 ///
-/// `exe` is this executable, which the sync runtime reports to the bridge;
-/// `edition` the one it is.
 /// The runtime is made afresh for each round: a server stops the one it was
 /// given when it stops.
-pub fn build_serving(settings: &Settings, exe: PathBuf, edition: Edition) -> AppServer {
+pub fn build_serving(settings: &Settings, edition: Edition) -> AppServer {
     // A value the framework does not take stops the round when the server
     // starts; until then the row reads as the defaults.
     let config = ServerConfig::from_settings(settings).unwrap_or_default();
@@ -227,31 +222,18 @@ pub fn build_serving(settings: &Settings, exe: PathBuf, edition: Edition) -> App
         "off".to_owned()
     };
 
-    // Sync through the host's bridge. The framework connects, and connects
-    // again whenever the bridge restarts; a bridge that is not running yet
-    // stops nothing but sync (spec §10). Any other failure — a bridge of
-    // another version, say — stops the start.
-    let runtime = SyncRuntime::connecting(
-        &LEDGER_CTX,
-        BridgeConnector::standard(LEDGER_CTX.app_name, VERSION),
-        exe,
-        ManagedBy::Service,
-    );
-    build(edition)
-        .sync(Arc::new(runtime))
-        .status_rows(Arc::new(move || {
-            vec![StatusRow {
-                name: "mcp".to_owned(),
-                value: mcp_row.clone(),
-            }]
-        }))
+    // Sync over this app's own endpoint, bound when the server starts serving.
+    build(edition).p2p().status_rows(Arc::new(move || {
+        vec![StatusRow {
+            name: "mcp".to_owned(),
+            value: mcp_row.clone(),
+        }]
+    }))
 }
 
 /// Run the server until SIGTERM or SIGINT, restarting it in place whenever
 /// `server.restart` asks. `edition` is the one running it.
 pub async fn run(edition: Edition) -> anyhow::Result<()> {
-    let exe = std::env::current_exe()?;
-
     // The watch outlives the rounds and follows the workspace of whichever
     // server is serving now.
     let current: Arc<Mutex<Option<Arc<WorkspaceHost>>>> = Arc::default();
@@ -262,7 +244,7 @@ pub async fn run(edition: Edition) -> anyhow::Result<()> {
     });
 
     let result = serve_restarting(&LEDGER_CTX, LedgerSettings, move |settings: &Settings| {
-        let server = build_serving(settings, exe.clone(), edition);
+        let server = build_serving(settings, edition);
         *current.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(server.host()));
         server
     })

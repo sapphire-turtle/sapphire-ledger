@@ -357,7 +357,7 @@ mod tests {
         }
     }
 
-    /// The ledger's twenty, the framework's read-only seven, and none of the
+    /// The ledger's twenty, the framework's read-only six, and none of the
     /// framework's raw file writes.
     #[test]
     fn the_ledger_serves_its_tools_and_the_frameworks_read_only_ones() {
@@ -393,7 +393,7 @@ mod tests {
             "raw writes would bypass the ledger's checks: {names:?}"
         );
         assert!(!names.iter().any(|n| n == "budget_report"), "{names:?}");
-        assert_eq!(names.len(), 20 + 7, "{names:?}");
+        assert_eq!(names.len(), 20 + 6, "{names:?}");
     }
 
     /// A read-only API key may call only the tools marked `readOnlyHint`, so
@@ -421,7 +421,6 @@ mod tests {
             "workspace_search",
             "workspace_read_file",
             "workspace_list_dir",
-            "workgroup_show",
             "device_list",
         ];
         expected.sort();
