@@ -21,7 +21,7 @@ redb-store = [
 sapphire-ledger-api = { path = "../sapphire-ledger-api", version = "4.0.0" }
 sapphire-ledger-core = { path = "../sapphire-ledger-core", version = "0.4.1", default-features = false }
 sapphire-ledger-mcp = { path = "../sapphire-ledger-mcp", version = "0.4.1", default-features = false }
-sapphire-framework = { workspace = true, features = ["server", "ipc", "mcp"] }
+sapphire-framework = { workspace = true, features = ["server", "p2p", "ipc", "mcp"] }
 anyhow.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "time"] }
