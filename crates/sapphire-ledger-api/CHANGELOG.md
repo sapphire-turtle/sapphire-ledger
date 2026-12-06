@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.0.1](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-api-v4.0.0...sapphire-ledger-api-v4.0.1) - 2026-12-06
+
+### Other
+
+- update Cargo.toml dependencies
+
 ## [4.0.0](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-api-v3.0.0...sapphire-ledger-api-v4.0.0) - 2026-11-20
 
 ### Breaking
