@@ -84,13 +84,9 @@ fn init_creates_expected_layout() {
 
     assert!(root.join(".sapphire-ledger").is_dir());
     assert!(root.join(".sapphire-ledger/config.toml").is_file());
-    assert!(root.join(".sapphire-ledger/.gitignore").is_file());
     assert!(root.join("transactions").is_dir());
     assert!(root.join("accounts").is_dir());
     assert!(root.join("assertions").is_dir());
-
-    let gitignore = fs::read_to_string(root.join(".sapphire-ledger/.gitignore")).unwrap();
-    assert!(gitignore.contains("cache.sqlite"));
 
     let workspace: Workspace = load_workspace(root).unwrap();
     assert_eq!(workspace.config.base_currency, "JPY");

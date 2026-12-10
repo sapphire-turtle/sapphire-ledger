@@ -10,6 +10,7 @@
 pub mod account;
 pub mod assertion;
 pub mod budget;
+pub mod cache_sweep;
 pub mod config;
 pub mod error;
 pub mod migrate;
@@ -28,7 +29,7 @@ pub mod workspace;
 pub use account::{Account, AccountType, account_name_segments, describe_ref, resolve_account};
 pub use assertion::{Assertion, Balance};
 pub use budget::{AccountRef, Budget};
-pub use config::{CURRENT_SCHEMA_VERSION, CacheConfig, Config};
+pub use config::{CURRENT_SCHEMA_VERSION, Config};
 pub use error::{Error, Result};
 pub use migrate::{MigrationReport, migrate_workspace};
 pub use panel::{Mark, Panel, PanelDefinition, PanelSeries, Period, Plot};

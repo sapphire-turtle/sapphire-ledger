@@ -49,7 +49,7 @@ fn workspace(
         config: sapphire_ledger_core::Config {
             schema_version: sapphire_ledger_core::CURRENT_SCHEMA_VERSION,
             base_currency: "JPY".into(),
-            cache: Default::default(),
+            legacy_cache: None,
         },
         accounts,
         transactions,

@@ -132,14 +132,14 @@ fn migrate_moves_accounts_and_transactions_to_markdown_unchanged() {
         sapphire_ledger_core::load_toml(&root.join("transactions/2026/05/tx0001.toml")).unwrap();
 
     let report = migrate_workspace(root, false).expect("migrate");
-    assert_eq!((report.from_version, report.to_version), (1, 2));
+    assert_eq!((report.from_version, report.to_version), (1, 3));
     assert_eq!(report.converted.len(), 3);
     assert_eq!(
         report.comments_dropped,
         vec![root.join("accounts/Expenses/Food.toml")],
         "a `#` inside a string is not a comment"
     );
-    assert_eq!(schema_version(root), "schema_version = 2");
+    assert_eq!(schema_version(root), "schema_version = 3");
 
     for rel in [
         "accounts/Assets/Cash/JPY",
@@ -215,9 +215,17 @@ fn migrate_is_safe_to_rerun_and_finishes_an_interrupted_run() {
     assert!(!toml.exists());
     load_workspace(root).expect("loads");
 
+    // Rewind to a version-2 ledger (records already Markdown): the re-run
+    // must finish it without converting anything again.
+    fs::write(
+        root.join(".sapphire-ledger/config.toml"),
+        "schema_version = 2\nbase_currency = \"JPY\"\n",
+    )
+    .unwrap();
+
     let again = migrate_workspace(root, false).expect("re-run");
     assert!(again.converted.is_empty());
-    assert_eq!((again.from_version, again.to_version), (2, 2));
+    assert_eq!((again.from_version, again.to_version), (2, 3));
 }
 
 #[test]

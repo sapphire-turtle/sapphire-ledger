@@ -33,6 +33,8 @@ use crate::workspace::{
     ACCOUNTS_DIR, CONFIG_FILE, MARKDOWN_EXTENSION, TRANSACTIONS_DIR, WORKSPACE_DIR,
 };
 
+use crate::cache_sweep::sweep_legacy_cache;
+
 /// What [`migrate_workspace`] did, or would do on a dry run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MigrationReport {
@@ -64,6 +66,21 @@ pub fn migrate_workspace(root: &Path, dry_run: bool) -> Result<MigrationReport> 
     let from_version = read_schema_version(&config_text).map_err(at(&config_path))?;
     if from_version > CURRENT_SCHEMA_VERSION {
         check_schema_version(&config_path, from_version)?;
+    }
+
+    // A version-2 ledger may still carry the vestigial `[cache]` table
+    // (removed at v3, #99): sweep it out of the config before anything is
+    // planned, so the ledger is fully current even when no records need
+    // moving. Only the table's lines go — comments and the framework's own
+    // tables stay. A dry run reports, but writes nothing.
+    if !dry_run {
+        let config_path = root.join(WORKSPACE_DIR).join(CONFIG_FILE);
+        if let Some(text) = fs::read_to_string(&config_path)
+            .ok()
+            .and_then(|t| sweep_legacy_cache(&t))
+        {
+            fs::write(&config_path, text).map_err(|e| at(&config_path)(e.into()))?;
+        }
     }
 
     let mut moves = Vec::new();

@@ -2,7 +2,7 @@ use rust_decimal::Decimal;
 use std::str::FromStr;
 
 use sapphire_ledger_core::{
-    Account, AccountType, Assertion, Balance, CacheConfig, Config, Transaction, TransactionStatus,
+    Account, AccountType, Assertion, Balance, Config, Transaction, TransactionStatus,
 };
 
 fn parse_transaction(toml_str: &str) -> Transaction {
@@ -186,15 +186,27 @@ currency = "JPY"
 }
 
 #[test]
-fn config_defaults_cache_section() {
+fn config_tolerates_a_legacy_cache_section() {
     let input = r#"
-schema_version = 1
+schema_version = 3
 base_currency = "JPY"
+
+[cache]
+scan_interval = 60
 "#;
     let config: Config = toml::from_str(input).expect("config parse");
     assert_eq!(config.base_currency, "JPY");
-    assert_eq!(config.cache, CacheConfig::default());
-    assert_eq!(config.cache.scan_interval, 60);
+    let table = config
+        .legacy_cache
+        .as_ref()
+        .expect("the legacy [cache] table is kept for parsing");
+    assert_eq!(table["scan_interval"].as_integer(), Some(60));
+
+    // Re-serializing drops it: nothing new writes the table (#99).
+    let serialized = toml::to_string(&config).expect("serialize");
+    assert!(!serialized.contains("[cache]"));
+    let reparsed: Config = toml::from_str(&serialized).expect("reparse");
+    assert!(reparsed.legacy_cache.is_none());
 }
 
 #[test]

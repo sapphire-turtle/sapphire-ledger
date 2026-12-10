@@ -4,12 +4,11 @@ use std::path::{Path, PathBuf};
 use jiff::civil::Date;
 
 use crate::account::account_name_segments;
-use crate::config::{CURRENT_SCHEMA_VERSION, CacheConfig, Config};
+use crate::config::{CURRENT_SCHEMA_VERSION, Config};
 use crate::error::{Error, Result};
 
 pub const WORKSPACE_DIR: &str = ".sapphire-ledger";
 pub const CONFIG_FILE: &str = "config.toml";
-pub const CACHE_FILE: &str = "cache.sqlite";
 
 pub const TRANSACTIONS_DIR: &str = "transactions";
 pub const ACCOUNTS_DIR: &str = "accounts";
@@ -165,17 +164,13 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
     let config = Config {
         schema_version: CURRENT_SCHEMA_VERSION,
         base_currency: base_currency.to_string(),
-        cache: CacheConfig::default(),
+        legacy_cache: None,
     };
     let toml::Value::Table(ours) = toml::Value::try_from(&config)? else {
         unreachable!("a struct serializes to a table");
     };
     document.extend(ours);
     fs::write(&config_path, toml::to_string_pretty(&document)?)?;
-    let gitignore = workspace_dir.join(".gitignore");
-    if !gitignore.exists() {
-        fs::write(gitignore, format!("{CACHE_FILE}\n"))?;
-    }
 
     Ok(())
 }
