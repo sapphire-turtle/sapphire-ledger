@@ -39,7 +39,7 @@ corundum-framework-platform = "0.13.0"
 # Nothing of the files: the window reads nothing from disk.
 sapphire-ledger-api = { path = "../crates/sapphire-ledger-api", version = "4.0.1" }
 # Plots for the Charts screen; 0.38 renders with egui 0.37, the framework's.
-egui_plot = "0.38"
+egui_plot = "0.39"
 jiff.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
