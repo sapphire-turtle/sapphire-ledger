@@ -81,9 +81,6 @@ fn a_malformed_record_names_its_file_in_the_error() {
 /// variants are transparent now, so a chain prints each layer once.
 #[test]
 fn an_io_error_states_its_reason_once() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    sapphire_ledger_core::init_workspace(dir.path(), "JPY").expect("init");
-
     let err = sapphire_ledger_core::Error::Io(std::io::Error::other("boom"));
     let chain = chain(&err);
     assert_eq!(
