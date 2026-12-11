@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-mcp-v0.5.0...sapphire-ledger-mcp-v0.5.1) - 2026-12-11
+
+### Other
+
+- updated the following local packages: sapphire-ledger-core
+
 ## [0.5.0](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-mcp-v0.4.1...sapphire-ledger-mcp-v0.5.0) - 2026-12-06
 
 ### Added
