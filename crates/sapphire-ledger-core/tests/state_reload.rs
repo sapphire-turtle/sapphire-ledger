@@ -70,8 +70,9 @@ fn a_malformed_record_names_its_file_in_the_error() {
         chain.contains("TOML parse error"),
         "the chain must keep saying what went wrong, got: {chain}"
     );
-    assert!(
-        matches!(chain.matches("TOML parse error").count(), 1),
+    assert_eq!(
+        chain.matches("TOML parse error").count(),
+        1,
         "the reason must appear exactly once, got: {chain}"
     );
 }

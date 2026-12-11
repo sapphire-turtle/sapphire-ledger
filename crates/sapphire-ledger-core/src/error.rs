@@ -3,14 +3,14 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum Error {
-    /// Transparent: the inner error already announces itself ("TOML parse
-    /// error at line 1, column 6", or the OS message for I/O), and
-    /// `#[from]` also registers it as `source()`. A non-transparent variant
-    /// embeds that text in its own `Display` as well, so every
-    /// chain-aware renderer prints the reason twice.
     #[error(transparent)]
     Io(#[from] std::io::Error),
 
+    /// `Io` and `TomlParse` are transparent: the inner error already
+    /// announces itself ("TOML parse error at line 1, column 6", or the OS
+    /// message for I/O), and `#[from]` also registers it as `source()`. A
+    /// non-transparent variant embeds that text in its own `Display` as
+    /// well, so every chain-aware renderer prints the reason twice.
     #[error(transparent)]
     TomlParse(#[from] toml::de::Error),
 
