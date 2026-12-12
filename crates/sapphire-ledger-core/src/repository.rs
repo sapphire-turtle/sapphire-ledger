@@ -36,11 +36,11 @@ pub trait MarkdownRecord: Serialize + DeserializeOwned + Clone {
 ///
 /// `load_workspace` is fail-fast across the whole ledger, so without the path
 /// a single bad record aborts the load with a parse error naming a line
-/// number in a file nobody can identify. The same goes for a write that fails
-/// on its own: a bare `Permission denied (os error 13)` names nothing an
-/// agent can act on, so every site that touches a named path wraps with this
-/// (see [`write_creating_parents`], `init_workspace`).
-pub fn at(path: &Path) -> impl Fn(Error) -> Error + '_ {
+/// number in a file nobody can identify. The same goes for a write that
+/// fails on its own: a bare `Permission denied (os error 13)` names nothing
+/// an agent can act on, so the write paths wrap with this too, the way the
+/// read paths do (see `write_creating_parents`, `init_workspace`).
+pub(crate) fn at(path: &Path) -> impl Fn(Error) -> Error + '_ {
     move |source| Error::Record {
         path: path.to_path_buf(),
         source: Box::new(source),

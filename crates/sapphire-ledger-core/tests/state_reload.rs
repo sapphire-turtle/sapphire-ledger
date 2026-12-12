@@ -1,4 +1,4 @@
-use sapphire_ledger_core::{Account, AccountType, LedgerState, ops};
+use sapphire_ledger_core::{AccountType, LedgerState, ops};
 
 #[test]
 fn reload_picks_up_a_record_written_after_open() {
@@ -150,6 +150,7 @@ fn a_missing_config_names_the_file_in_the_error() {
 #[cfg(unix)]
 #[test]
 fn a_write_into_a_read_only_directory_names_the_file() {
+    use sapphire_ledger_core::Account;
     use std::os::unix::fs::PermissionsExt;
 
     let dir = tempfile::tempdir().expect("tempdir");
@@ -160,6 +161,19 @@ fn a_write_into_a_read_only_directory_names_the_file() {
     let target = accounts.join("read-only-test.md");
     std::fs::set_permissions(&accounts, std::fs::Permissions::from_mode(0o555))
         .expect("chmod a+rx");
+
+    // Root ignores the mode bits, so the test would assert nothing. Probe
+    // first: if the refused write would succeed, skip instead of failing.
+    let probe = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(accounts.join(".probe"));
+    if probe.is_ok() {
+        std::fs::remove_file(accounts.join(".probe")).expect("remove probe");
+        std::fs::set_permissions(&accounts, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod back");
+        return;
+    }
 
     // Restore before the assert so a failure does not leave the tempdir
     // read-only for the next run's cleanup.
@@ -185,9 +199,66 @@ fn a_write_into_a_read_only_directory_names_the_file() {
         msg.contains("read-only-test.md"),
         "the error must name the file it failed on, got: {msg}"
     );
+    let rendered = chain(&err);
     assert!(
-        chain(&err).contains("Permission denied") || chain(&err).contains("permission denied"),
-        "the chain must keep the OS reason, got: {}",
-        chain(&err)
+        rendered.to_lowercase().contains("permission denied"),
+        "the chain must keep the OS reason, got: {rendered}"
+    );
+    let occurrences = rendered.to_lowercase().matches("permission denied").count();
+    assert_eq!(
+        occurrences, 1,
+        "the reason must appear exactly once in the chain, got: {rendered}"
+    );
+}
+
+/// A refused `create_dir_all` inside `write_creating_parents` names the
+/// directory it could not create, not just the file (#101, the wrap at
+/// repository.rs's `create_dir_all` site).
+#[cfg(unix)]
+#[test]
+fn a_refused_parent_directory_is_named() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    sapphire_ledger_core::init_workspace(root, "JPY").expect("init");
+
+    let accounts = root.join(sapphire_ledger_core::ACCOUNTS_DIR);
+    let parent = accounts.join("locked");
+    std::fs::create_dir_all(&parent).expect("mkdir");
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o555)).expect("chmod a+rx");
+
+    let probe = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(parent.join(".probe"));
+    if probe.is_ok() {
+        std::fs::remove_file(parent.join(".probe")).expect("remove probe");
+        std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod back");
+        return;
+    }
+
+    let target = parent.join("nested").join("refused.md");
+    let result = sapphire_ledger_core::save_markdown(
+        &target,
+        &sapphire_ledger_core::Account {
+            id: "rt".into(),
+            name: "Assets:Test:JPY".into(),
+            account_type: AccountType::Asset,
+            currencies: vec![],
+            opened_at: "2026-01-01".parse().unwrap(),
+            closed_at: None,
+            default_tags: vec![],
+            description: None,
+        },
+    );
+    std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755)).expect("chmod back");
+
+    let err = result.expect_err("a refused mkdir must fail");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("locked"),
+        "the error must name the directory it failed to create, got: {msg}"
     );
 }

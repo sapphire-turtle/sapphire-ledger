@@ -161,13 +161,14 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
         )));
     }
 
-    for dir in [
-        &workspace_dir,
-        &target.join(TRANSACTIONS_DIR),
-        &target.join(ACCOUNTS_DIR),
-        &target.join(ASSERTIONS_DIR),
-        &target.join(PRICES_DIR),
-    ] {
+    let record_dirs = vec![
+        workspace_dir.clone(),
+        target.join(TRANSACTIONS_DIR),
+        target.join(ACCOUNTS_DIR),
+        target.join(ASSERTIONS_DIR),
+        target.join(PRICES_DIR),
+    ];
+    for dir in &record_dirs {
         fs::create_dir_all(dir).map_err(|e| at(dir)(e.into()))?;
     }
 
@@ -180,7 +181,8 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
         unreachable!("a struct serializes to a table");
     };
     document.extend(ours);
-    fs::write(&config_path, toml::to_string_pretty(&document)?).map_err(|e| at(&config_path)(e.into()))?;
+    fs::write(&config_path, toml::to_string_pretty(&document)?)
+        .map_err(|e| at(&config_path)(e.into()))?;
     let gitignore = workspace_dir.join(".gitignore");
     if !gitignore.exists() {
         fs::write(&gitignore, format!("{CACHE_FILE}\n")).map_err(|e| at(&gitignore)(e.into()))?;
