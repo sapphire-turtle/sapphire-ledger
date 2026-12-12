@@ -1,4 +1,4 @@
-use sapphire_ledger_core::{AccountType, LedgerState, ops};
+use sapphire_ledger_core::{Account, AccountType, LedgerState, ops};
 
 #[test]
 fn reload_picks_up_a_record_written_after_open() {
@@ -138,5 +138,56 @@ fn a_missing_config_names_the_file_in_the_error() {
     assert!(
         msg.contains("config.toml"),
         "the error must name the missing file, got: {msg}"
+    );
+}
+
+/// A write into a directory that refuses it must name the file it failed
+/// on: a bare `Permission denied (os error 13)` says nothing an agent can
+/// act on (#101).
+///
+/// Only meaningful where `EACCES` is enforced -- an unprivileged write into
+/// a mode-`0o555` directory succeeds for root, which CI does not run as.
+#[cfg(unix)]
+#[test]
+fn a_write_into_a_read_only_directory_names_the_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    sapphire_ledger_core::init_workspace(root, "JPY").expect("init");
+
+    let accounts = root.join(sapphire_ledger_core::ACCOUNTS_DIR);
+    let target = accounts.join("read-only-test.md");
+    std::fs::set_permissions(&accounts, std::fs::Permissions::from_mode(0o555))
+        .expect("chmod a+rx");
+
+    // Restore before the assert so a failure does not leave the tempdir
+    // read-only for the next run's cleanup.
+    let result = sapphire_ledger_core::save_markdown(
+        &target,
+        &Account {
+            id: "rt".into(),
+            name: "Assets:Test:JPY".into(),
+            account_type: AccountType::Asset,
+            currencies: vec![],
+            opened_at: "2026-01-01".parse().unwrap(),
+            closed_at: None,
+            default_tags: vec![],
+            description: None,
+        },
+    );
+    std::fs::set_permissions(&accounts, std::fs::Permissions::from_mode(0o755))
+        .expect("chmod back");
+
+    let err = result.expect_err("a refused write must fail");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("read-only-test.md"),
+        "the error must name the file it failed on, got: {msg}"
+    );
+    assert!(
+        chain(&err).contains("Permission denied") || chain(&err).contains("permission denied"),
+        "the chain must keep the OS reason, got: {}",
+        chain(&err)
     );
 }

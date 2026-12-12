@@ -32,12 +32,15 @@ pub trait MarkdownRecord: Serialize + DeserializeOwned + Clone {
     fn set_body(&mut self, body: Option<String>);
 }
 
-/// Tag a failure with the file it came from.
+/// Tag a failure with the file or directory it came from.
 ///
 /// `load_workspace` is fail-fast across the whole ledger, so without the path
 /// a single bad record aborts the load with a parse error naming a line
-/// number in a file nobody can identify.
-pub(crate) fn at(path: &Path) -> impl Fn(Error) -> Error + '_ {
+/// number in a file nobody can identify. The same goes for a write that fails
+/// on its own: a bare `Permission denied (os error 13)` names nothing an
+/// agent can act on, so every site that touches a named path wraps with this
+/// (see [`write_creating_parents`], `init_workspace`).
+pub fn at(path: &Path) -> impl Fn(Error) -> Error + '_ {
     move |source| Error::Record {
         path: path.to_path_buf(),
         source: Box::new(source),
@@ -104,9 +107,9 @@ pub fn save_markdown<T: MarkdownRecord>(path: &Path, record: &T) -> Result<()> {
 
 fn write_creating_parents(path: &Path, text: &str) -> Result<()> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+        fs::create_dir_all(parent).map_err(|e| at(parent)(e.into()))?;
     }
-    fs::write(path, text)?;
+    fs::write(path, text).map_err(|e| at(path)(e.into()))?;
     Ok(())
 }
 

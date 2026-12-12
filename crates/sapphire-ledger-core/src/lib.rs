@@ -41,9 +41,10 @@ pub use state::LedgerState;
 pub use transaction::{Posting, Transaction, TransactionStatus};
 pub use validate::ValidationIssue;
 pub use workspace::{
-    BUDGETS_DIR, PANELS_DIR, PRICES_DIR, account_name_from_relative_path, account_relative_path,
-    assertion_relative_path, budget_relative_path, find_workspace_root, init_workspace,
-    panel_relative_path, price_relative_path, transaction_relative_path,
+    ACCOUNTS_DIR, ASSERTIONS_DIR, BUDGETS_DIR, PANELS_DIR, PRICES_DIR, TRANSACTIONS_DIR,
+    account_name_from_relative_path, account_relative_path, assertion_relative_path,
+    budget_relative_path, find_workspace_root, init_workspace, panel_relative_path,
+    price_relative_path, transaction_relative_path,
 };
 
 /// Process-wide application context, naming the cache and data directories

@@ -6,6 +6,7 @@ use jiff::civil::Date;
 use crate::account::account_name_segments;
 use crate::config::{CURRENT_SCHEMA_VERSION, CacheConfig, Config};
 use crate::error::{Error, Result};
+use crate::repository::at;
 
 pub const WORKSPACE_DIR: &str = ".sapphire-ledger";
 pub const CONFIG_FILE: &str = "config.toml";
@@ -137,7 +138,11 @@ pub fn panel_relative_path(id: &str) -> PathBuf {
 /// there. The ledger's settings are added beside whatever is there, and the
 /// record directories are created. Only `schema_version` marks a ledger.
 pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
-    fs::create_dir_all(target)?;
+    // Every file system call below touches a named path; a failure that
+    // carries no path ("Permission denied (os error 13)") is nothing an
+    // agent can act on, so each one is wrapped with `at` the way the read
+    // paths in `repository` are (#101).
+    fs::create_dir_all(target).map_err(|e| at(target)(e.into()))?;
     let workspace_dir = target.join(WORKSPACE_DIR);
     let config_path = workspace_dir.join(CONFIG_FILE);
 
@@ -147,7 +152,7 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
             .parse::<toml::Table>()
             .map_err(|e| Error::Validation(format!("{}: {e}", config_path.display())))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => toml::Table::new(),
-        Err(e) => return Err(e.into()),
+        Err(e) => return Err(at(&config_path)(e.into())),
     };
     if document.contains_key("schema_version") {
         return Err(Error::Validation(format!(
@@ -156,11 +161,15 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
         )));
     }
 
-    fs::create_dir_all(&workspace_dir)?;
-    fs::create_dir_all(target.join(TRANSACTIONS_DIR))?;
-    fs::create_dir_all(target.join(ACCOUNTS_DIR))?;
-    fs::create_dir_all(target.join(ASSERTIONS_DIR))?;
-    fs::create_dir_all(target.join(PRICES_DIR))?;
+    for dir in [
+        &workspace_dir,
+        &target.join(TRANSACTIONS_DIR),
+        &target.join(ACCOUNTS_DIR),
+        &target.join(ASSERTIONS_DIR),
+        &target.join(PRICES_DIR),
+    ] {
+        fs::create_dir_all(dir).map_err(|e| at(dir)(e.into()))?;
+    }
 
     let config = Config {
         schema_version: CURRENT_SCHEMA_VERSION,
@@ -171,10 +180,10 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
         unreachable!("a struct serializes to a table");
     };
     document.extend(ours);
-    fs::write(&config_path, toml::to_string_pretty(&document)?)?;
+    fs::write(&config_path, toml::to_string_pretty(&document)?).map_err(|e| at(&config_path)(e.into()))?;
     let gitignore = workspace_dir.join(".gitignore");
     if !gitignore.exists() {
-        fs::write(gitignore, format!("{CACHE_FILE}\n"))?;
+        fs::write(&gitignore, format!("{CACHE_FILE}\n")).map_err(|e| at(&gitignore)(e.into()))?;
     }
 
     Ok(())
