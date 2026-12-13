@@ -123,10 +123,15 @@ pub fn walk_files(root: &Path, extension: &str) -> Result<Vec<PathBuf>> {
     }
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        for entry in fs::read_dir(&dir)? {
-            let entry = entry?;
+        // The read paths reach this through `load_workspace`, which is
+        // fail-fast across the whole ledger: an unreadable directory still
+        // aborts the load with a bare `Permission denied`, so each call
+        // names the directory it is reading (#101).
+        let entries = fs::read_dir(&dir).map_err(|e| at(&dir)(e.into()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| at(&dir)(e.into()))?;
             let path = entry.path();
-            let file_type = entry.file_type()?;
+            let file_type = entry.file_type().map_err(|e| at(&dir)(e.into()))?;
             if file_type.is_dir() {
                 stack.push(path);
             } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == extension) {

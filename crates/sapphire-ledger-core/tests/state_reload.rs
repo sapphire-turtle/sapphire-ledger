@@ -257,8 +257,73 @@ fn a_refused_parent_directory_is_named() {
 
     let err = result.expect_err("a refused mkdir must fail");
     let msg = err.to_string();
+    // Name the directory the mkdir failed on (`locked`), not the target
+    // inside it: `locked` is the refused parent, `refused.md` is the file
+    // that was never reached.
     assert!(
         msg.contains("locked"),
         "the error must name the directory it failed to create, got: {msg}"
+    );
+    assert!(
+        !msg.contains("refused.md"),
+        "the error must name the refused parent, not the target file, got: {msg}"
+    );
+    let rendered = chain(&err);
+    assert!(
+        rendered.to_lowercase().contains("permission denied"),
+        "the chain must keep the OS reason, got: {rendered}"
+    );
+    let occurrences = rendered.to_lowercase().matches("permission denied").count();
+    assert_eq!(
+        occurrences, 1,
+        "the reason must appear exactly once in the chain, got: {rendered}"
+    );
+}
+/// A refused `read_dir` during the walk names the directory it was reading
+/// (#101, the wrap at `walk_files`): the read paths reach `walk_files`
+/// through `load_workspace`, which is fail-fast across the whole ledger, so
+/// an unreadable directory must not abort the load with a bare
+/// `Permission denied`.
+#[cfg(unix)]
+#[test]
+fn an_unreadable_directory_in_the_walk_names_it() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    sapphire_ledger_core::init_workspace(root, "JPY").expect("init");
+
+    let accounts = root.join(sapphire_ledger_core::ACCOUNTS_DIR);
+    let locked = accounts.join("locked-walk");
+    std::fs::create_dir_all(&locked).expect("mkdir");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("chmod 000");
+
+    // Root ignores the mode bits, so the test would assert nothing. Probe
+    // first: if the refused read would succeed, skip instead of failing.
+    let probe = std::fs::read_dir(&locked);
+    if probe.is_ok() {
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755))
+            .expect("chmod back");
+        return;
+    }
+
+    let result = sapphire_ledger_core::walk_files(&accounts, "md");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("chmod back");
+
+    let err = result.expect_err("an unreadable directory must fail the walk");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("locked-walk"),
+        "the error must name the directory it failed to read, got: {msg}"
+    );
+    let rendered = chain(&err);
+    assert!(
+        rendered.to_lowercase().contains("permission denied"),
+        "the chain must keep the OS reason, got: {rendered}"
+    );
+    let occurrences = rendered.to_lowercase().matches("permission denied").count();
+    assert_eq!(
+        occurrences, 1,
+        "the reason must appear exactly once in the chain, got: {rendered}"
     );
 }

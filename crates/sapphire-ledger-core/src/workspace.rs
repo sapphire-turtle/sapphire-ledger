@@ -26,7 +26,9 @@ pub const MARKDOWN_EXTENSION: &str = "md";
 /// Returns the workspace root (the directory containing `.sapphire-ledger/`, not
 /// `.sapphire-ledger/` itself).
 pub fn find_workspace_root(start: &Path) -> Result<PathBuf> {
-    let start_canonical = start.canonicalize()?;
+    // A canonicalize failure (a nonexistent or unreadable start) is I/O,
+    // not "no workspace here": name the path it failed on (#101).
+    let start_canonical = start.canonicalize().map_err(|e| at(start)(e.into()))?;
     let mut current: &Path = &start_canonical;
     loop {
         if current.join(WORKSPACE_DIR).is_dir() {
