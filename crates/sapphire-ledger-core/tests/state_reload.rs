@@ -279,6 +279,7 @@ fn a_refused_parent_directory_is_named() {
         "the reason must appear exactly once in the chain, got: {rendered}"
     );
 }
+
 /// A refused `read_dir` during the walk names the directory it was reading
 /// (#101, the wrap at `walk_files`): the read paths reach `walk_files`
 /// through `load_workspace`, which is fail-fast across the whole ledger, so
