@@ -349,6 +349,13 @@ impl LedgerView {
         side.open();
     }
 
+    /// Open a new transaction form in the side pane, from the rail's action.
+    /// Works on any screen; the form is drawn by `side_ui` when the pane is open.
+    pub fn new_transaction(&mut self, side: &mut Side) {
+        let currency = self.default_currency();
+        self.open_editor(Editor::Transaction(TxForm::new(today(), &currency)), side);
+    }
+
     /// Drops the open form: back to the picked item, or out of the pane if
     /// there is none.
     fn cancel_editor(&mut self, side: &mut Side) {

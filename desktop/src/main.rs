@@ -35,7 +35,7 @@ use clap::Parser;
 use corundum_framework_platform::launcher::LauncherSpec;
 use sapphire_framework::gui::app::{AppOptions, AppSetup};
 use sapphire_framework::gui::client::AppIdentity;
-use sapphire_framework::gui::{Destination, Settings, Shell, ShellApp, Side, eframe, egui};
+use sapphire_framework::gui::{Action, Destination, Settings, Shell, ShellApp, Side, eframe, egui, icons};
 use sapphire_framework::server::FrameworkCommand;
 use sapphire_ledger_cli::Edition;
 use sapphire_ledger_cli::cli::{Command, GlobalArgs};
@@ -99,6 +99,14 @@ impl ShellApp<Screen> for Views {
             Some(Screen::Charts) | None => {
                 ui.weak("Nothing selected.");
             }
+        }
+    }
+
+    /// The rail's "New transaction" action: open the transaction form in the
+    /// side pane, on whatever screen is showing.
+    fn action(&mut self, id: &'static str, side: &mut Side) {
+        if id == "new-transaction" {
+            self.ledger.new_transaction(side);
         }
     }
 }
@@ -209,7 +217,12 @@ fn window() -> eframe::Result<()> {
                 ),
             ],
             settings,
-        );
+        )
+        .with_actions(vec![Action::new(
+            "new-transaction",
+            icons::plus(),
+            "New transaction",
+        )]);
         Box::new(App {
             shell,
             views: Views {
