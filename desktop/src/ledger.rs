@@ -349,9 +349,26 @@ impl LedgerView {
         side.open();
     }
 
+    /// Whether a write can be sent: the books loaded and no load error.
+    /// The rail's "New transaction" action is gated on this, same as the
+    /// toolbar button.
+    pub fn can_write(&self) -> bool {
+        self.load_error.is_none() && self.books.is_some()
+    }
+
+    /// Whether a form is open in the side pane. `Views::side_ui` uses this to
+    /// delegate to the Ledger on any screen while a form is open.
+    pub fn form_open(&self) -> bool {
+        self.editor.is_some()
+    }
+
     /// Open a new transaction form in the side pane, from the rail's action.
-    /// Works on any screen; the form is drawn by `side_ui` when the pane is open.
+    /// Works on any screen; `Views::side_ui` draws it whenever a form is open.
+    /// Gated on `can_write`, same as the toolbar button.
     pub fn new_transaction(&mut self, side: &mut Side) {
+        if !self.can_write() {
+            return;
+        }
         let currency = self.default_currency();
         self.open_editor(Editor::Transaction(TxForm::new(today(), &currency)), side);
     }
@@ -1204,6 +1221,29 @@ mod tests {
         assert!(!view.drain_replies());
         assert!(view.editor.is_none());
         assert_eq!(view.picked, Some(Pick::Account("a".into())));
+    }
+
+    #[test]
+    fn the_rail_action_is_gated_on_writable_books() {
+        let (_rt, mut view) = view();
+        // No books yet: not writable.
+        assert!(!view.can_write());
+        assert!(!view.form_open());
+
+        // Books loaded: writable.
+        view.replies
+            .0
+            .send(Reply::Books(Ok(books(
+                vec![account("a", "Assets:Cash")],
+                vec![],
+            ))))
+            .unwrap();
+        view.drain_replies();
+        assert!(view.can_write());
+
+        // A load error makes it not writable again.
+        view.load_error = Some("server gone".into());
+        assert!(!view.can_write());
     }
 
     #[test]

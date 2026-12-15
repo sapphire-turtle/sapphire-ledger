@@ -35,7 +35,9 @@ use clap::Parser;
 use corundum_framework_platform::launcher::LauncherSpec;
 use sapphire_framework::gui::app::{AppOptions, AppSetup};
 use sapphire_framework::gui::client::AppIdentity;
-use sapphire_framework::gui::{Action, Destination, Settings, Shell, ShellApp, Side, eframe, egui, icons};
+use sapphire_framework::gui::{
+    Action, Destination, Settings, Shell, ShellApp, Side, eframe, egui, icons,
+};
 use sapphire_framework::server::FrameworkCommand;
 use sapphire_ledger_cli::Edition;
 use sapphire_ledger_cli::cli::{Command, GlobalArgs};
@@ -92,8 +94,13 @@ impl ShellApp<Screen> for Views {
     }
 
     /// The Ledger's picked transaction or account, or its form; the other
-    /// screens pick nothing.
+    /// screens pick nothing. When a form is open (from the rail's action on
+    /// any screen), the Ledger draws it regardless of the current screen.
     fn side_ui(&mut self, ui: &mut egui::Ui, screen: Option<Screen>, side: &mut Side) {
+        if self.ledger.form_open() {
+            self.ledger.side_ui(ui, side);
+            return;
+        }
         match screen {
             Some(Screen::Ledger) => self.ledger.side_ui(ui, side),
             Some(Screen::Charts) | None => {
