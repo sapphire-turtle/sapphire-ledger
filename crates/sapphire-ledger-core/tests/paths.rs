@@ -93,7 +93,7 @@ fn init_creates_expected_layout() {
     assert!(gitignore.contains("cache.sqlite"));
 
     let workspace: Workspace = load_workspace(root).unwrap();
-    assert_eq!(workspace.config.base_currency, "JPY");
+    assert_eq!(workspace.config.base_currency(), "JPY");
     assert!(workspace.accounts.is_empty());
     assert!(workspace.transactions.is_empty());
     assert!(workspace.assertions.is_empty());
@@ -125,7 +125,7 @@ fn init_completes_a_marker_the_framework_made() {
     init_workspace(root, "USD").unwrap();
 
     let workspace: Workspace = load_workspace(root).unwrap();
-    assert_eq!(workspace.config.base_currency, "USD");
+    assert_eq!(workspace.config.base_currency(), "USD");
     assert!(root.join("transactions").is_dir());
     let text = fs::read_to_string(root.join(".sapphire-ledger/config.toml")).unwrap();
     assert!(
@@ -148,7 +148,7 @@ fn init_completes_a_bare_marker() {
     init_workspace(root, "USD").unwrap();
 
     let workspace: Workspace = load_workspace(root).unwrap();
-    assert_eq!(workspace.config.base_currency, "USD");
+    assert_eq!(workspace.config.base_currency(), "USD");
     assert!(root.join("transactions").is_dir());
 
     let err = init_workspace(root, "USD").unwrap_err();
