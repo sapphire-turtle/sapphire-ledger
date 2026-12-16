@@ -118,6 +118,13 @@ impl Config {
             .as_deref()
             .unwrap_or(&self.base_currency);
         let mut table = toml::Table::new();
+        // The section's table, keyed by the bare name: a section is a table in
+        // the file, not a literal dotted key.
+        let mut section = toml::map::Map::new();
+        section.insert(
+            BASE_CURRENCY_KEY.into(),
+            toml::Value::String(written.to_owned()),
+        );
         table.insert(
             "schema_version".into(),
             toml::Value::Integer(self.schema_version as i64),
@@ -126,10 +133,7 @@ impl Config {
             self.written_in
                 .clone()
                 .unwrap_or_else(|| BASE_CURRENCY_SECTION.to_owned()),
-            toml::Value::Table(toml::map::Map::from_iter([(
-                BASE_CURRENCY_KEY.into(),
-                toml::Value::String(written.to_owned()),
-            )])),
+            toml::Value::Table(section),
         );
         if self.cache != CacheConfig::default() {
             table.insert(
