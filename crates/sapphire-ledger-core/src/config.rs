@@ -8,12 +8,140 @@ use serde::{Deserialize, Serialize};
 ///    a version-1 ledger.
 pub const CURRENT_SCHEMA_VERSION: u32 = 2;
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// The key this setting is declared under: the same one the server's
+/// `AppSettings::defs()` declares, so the Settings page edits the key the
+/// ledger reads.
+pub const BASE_CURRENCY_KEY: &str = "sapphire-ledger.base_currency";
+
+/// The table that spelling lives under, and the file it lives in.
+pub const BASE_CURRENCY_SECTION: &str = "sapphire-ledger";
+
+/// The currency the ledger is reported in when a query names no other.
+///
+/// It has two spellings in `.sapphire-ledger/config.toml`, and both are read:
+/// the required top-level `base_currency` that `init_workspace` has always
+/// written, and `[sapphire-ledger] base_currency`, which is the key the
+/// server declares and the Settings page writes. [`Config::base_currency`]
+/// is where the two meet — the table's spelling wins when both are present,
+/// because that is the one a person edited last.
+///
+/// A write emits one spelling only ([`Config::to_table`]), the table's, so a
+/// ledger converges on the declared key instead of carrying both.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Config {
     pub schema_version: u32,
+    /// The top-level spelling, the one every ledger written before this key was
+    /// declared has. Defaulted, because a write drops it in favour of the
+    /// table's, so a converged ledger has no top-level key to fill.
+    #[serde(default = "default_base_currency")]
     pub base_currency: String,
+    /// The same key under its own table, as the Settings page writes it.
+    ///
+    /// Deserialized but never serialized: [`Config::to_table`] emits one
+    /// spelling, and that is this one when it is set. Read through the
+    /// section's own table rather than a top-level field, which is where the
+    /// key lives once it is declared.
+    #[serde(default, skip_serializing)]
+    pub base_currency_setting: Option<String>,
     #[serde(default)]
     pub cache: CacheConfig,
+    /// The section this ledger's base currency is written in, kept so a write
+    /// puts back what was read rather than a guess.
+    #[serde(default, skip)]
+    pub written_in: Option<String>,
+}
+
+/// The ledger as it is read: the derived shape, plus the table's own spelling
+/// of the base currency, which lives in its own section.
+#[derive(Deserialize)]
+struct ConfigTable {
+    schema_version: u32,
+    #[serde(default = "default_base_currency")]
+    base_currency: String,
+    #[serde(default)]
+    cache: CacheConfig,
+}
+
+impl From<ConfigTable> for Config {
+    fn from(t: ConfigTable) -> Self {
+        Self {
+            schema_version: t.schema_version,
+            base_currency: t.base_currency,
+            base_currency_setting: None,
+            cache: t.cache,
+            written_in: None,
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Config {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let table = toml::Table::deserialize(deserializer)?;
+        let mut config: Config = ConfigTable::deserialize(toml::Value::Table(table.clone()))
+            .map_err(serde::de::Error::custom)?
+            .into();
+        if let Some(value) = table
+            .get(BASE_CURRENCY_SECTION)
+            .and_then(toml::Value::as_table)
+            .and_then(|t| t.get(BASE_CURRENCY_KEY))
+        {
+            let currency = value.as_str().ok_or_else(|| {
+                serde::de::Error::custom(format!(
+                    "`{BASE_CURRENCY_KEY}` in `[{BASE_CURRENCY_SECTION}]` is not a string"
+                ))
+            })?;
+            config.base_currency_setting = Some(currency.to_owned());
+            config.written_in = Some(BASE_CURRENCY_SECTION.to_owned());
+        }
+        Ok(config)
+    }
+}
+
+impl Config {
+    /// The currency in effect: the table's spelling if there is one, else the
+    /// top-level one every ledger written before this key was declared has.
+    pub fn base_currency(&self) -> &str {
+        self.base_currency_setting
+            .as_deref()
+            .filter(|c| !c.trim().is_empty())
+            .unwrap_or(&self.base_currency)
+    }
+
+    /// The config as one table, for writing back.
+    ///
+    /// Emits the declared spelling and drops the top-level one, so a write
+    /// converges a ledger on the key the Settings page shows rather than
+    /// leaving two copies to disagree.
+    pub fn to_table(&self) -> toml::Table {
+        let written = self
+            .base_currency_setting
+            .as_deref()
+            .unwrap_or(&self.base_currency);
+        let mut table = toml::Table::new();
+        table.insert(
+            "schema_version".into(),
+            toml::Value::Integer(self.schema_version as i64),
+        );
+        table.insert(
+            self.written_in
+                .clone()
+                .unwrap_or_else(|| BASE_CURRENCY_SECTION.to_owned()),
+            toml::Value::Table(toml::map::Map::from_iter([(
+                BASE_CURRENCY_KEY.into(),
+                toml::Value::String(written.to_owned()),
+            )])),
+        );
+        if self.cache != CacheConfig::default() {
+            table.insert(
+                "cache".into(),
+                toml::Value::Table(toml::map::Map::from_iter([(
+                    "scan_interval".into(),
+                    toml::Value::Integer(self.cache.scan_interval as i64),
+                )])),
+            );
+        }
+        table
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +158,90 @@ impl Default for CacheConfig {
     }
 }
 
+/// What a ledger with neither spelling says its base currency is.
+const DEFAULT_BASE_CURRENCY: &str = "JPY";
+
+fn default_base_currency() -> String {
+    DEFAULT_BASE_CURRENCY.to_owned()
+}
+
 fn default_scan_interval() -> u64 {
     60
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(base: &str, table: Option<&str>) -> Config {
+        Config {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            base_currency: base.into(),
+            base_currency_setting: table.map(str::to_owned),
+            cache: CacheConfig::default(),
+            written_in: table.map(|_| BASE_CURRENCY_SECTION.to_owned()),
+        }
+    }
+
+    #[test]
+    fn the_table_spelling_wins_when_both_are_present() {
+        let c = config("JPY", Some("USD"));
+        assert_eq!(c.base_currency(), "USD");
+    }
+
+    #[test]
+    fn the_top_level_spelling_is_the_fallback() {
+        assert_eq!(config("JPY", None).base_currency(), "JPY");
+        // A blank table entry is not a currency; it is an empty field left behind.
+        assert_eq!(config("JPY", Some("  ")).base_currency(), "JPY");
+    }
+
+    /// The value the table spelling holds, as it goes to disk.
+    fn written(table: &toml::Table) -> Option<String> {
+        table
+            .get(BASE_CURRENCY_SECTION)
+            .and_then(toml::Value::as_table)
+            .and_then(|t| t.get(BASE_CURRENCY_KEY))
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)
+    }
+
+    #[test]
+    fn a_write_emits_one_spelling_and_drops_the_other() {
+        let table = config("JPY", Some("USD")).to_table();
+        assert_eq!(
+            table.get("base_currency"),
+            None,
+            "the top-level spelling must not be written too: {table:?}"
+        );
+        assert_eq!(
+            written(&table).as_deref(),
+            Some("USD"),
+            "the table's spelling is the one a person edited: {table:?}"
+        );
+
+        let rendered = toml::to_string(&table).unwrap();
+        assert!(
+            rendered.contains("[sapphire-ledger]"),
+            "the declared spelling must be written: {rendered}"
+        );
+        // And it reads back as the same ledger: the table value is the one in
+        // effect, and the top-level field falls back to it.
+        let back: Config = toml::from_str(&rendered).unwrap();
+        assert_eq!(
+            back.base_currency_setting.as_deref(),
+            Some("USD"),
+            "the table's spelling must come back: {rendered}"
+        );
+        assert_eq!(back.base_currency(), "USD");
+        assert_eq!(back.schema_version, CURRENT_SCHEMA_VERSION);
+    }
+
+    #[test]
+    fn a_ledger_with_only_the_top_level_spelling_still_reads() {
+        let text = "schema_version = 2\nbase_currency = \"JPY\"\n";
+        let c: Config = toml::from_str(text).expect("an old ledger must still parse");
+        assert_eq!(c.base_currency(), "JPY");
+        assert_eq!(c.base_currency_setting, None);
+    }
 }

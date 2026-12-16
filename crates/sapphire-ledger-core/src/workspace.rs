@@ -162,12 +162,17 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
     fs::create_dir_all(target.join(ASSERTIONS_DIR))?;
     fs::create_dir_all(target.join(PRICES_DIR))?;
 
+    // Written in the table spelling, the one the server declares and the
+    // Settings page writes, so a new ledger has no top-level `base_currency`
+    // left to disagree with it.
     let config = Config {
         schema_version: CURRENT_SCHEMA_VERSION,
         base_currency: base_currency.to_string(),
+        base_currency_setting: None,
         cache: CacheConfig::default(),
+        written_in: None,
     };
-    let toml::Value::Table(ours) = toml::Value::try_from(&config)? else {
+    let toml::Value::Table(ours) = toml::Value::try_from(config.to_table())? else {
         unreachable!("a struct serializes to a table");
     };
     document.extend(ours);
