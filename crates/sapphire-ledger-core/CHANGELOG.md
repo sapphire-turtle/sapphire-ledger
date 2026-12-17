@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-core-v0.4.2...sapphire-ledger-core-v0.4.3) - 2026-12-17
+
+### Fixed
+
+- *(core)* the walk and the root search name the path they failed on ([#101](https://github.com/sapphire-turtle/sapphire-ledger/pull/101))
+- *(core)* review round 1 on the I/O-error paths
+- *(core)* I/O errors name the path they failed on
+- *(core)* record load errors state the reason once ([#11](https://github.com/sapphire-turtle/sapphire-ledger/pull/11))
+
+### Other
+
+- *(core)* blank line between the last two test items (re-review nit)
+- *(core)* tidy the error-rendering tests
+- *(core)* drop the unused workspace setup from the I/O-error test
+
 ## [0.4.2](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-core-v0.4.1...sapphire-ledger-core-v0.4.2) - 2026-12-06
 
 ### Other
