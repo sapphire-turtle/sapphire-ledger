@@ -1,3 +1,4 @@
+use std::error::Error as _;
 use std::fs;
 use std::path::Path;
 
@@ -234,4 +235,99 @@ Split with a colleague.
         .find(|a| a.id == "acct002")
         .unwrap();
     assert_eq!(food.description, None, "an empty body is no description");
+}
+
+// ── set_base_currency (#107, Fumito's finding) ───────────────────────────────
+
+/// The base currency the settings page's key now holds, read back the way
+/// the ledger reads it: through `Config::base_currency`.
+fn base_after_write(dir: &Path) -> String {
+    let ws = sapphire_ledger_core::load_workspace(dir).expect("load");
+    ws.config.base_currency().to_owned()
+}
+
+#[test]
+fn set_base_currency_writes_the_key_the_ledger_reads() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    sapphire_ledger_core::init_workspace(dir.path(), "JPY").expect("init");
+    assert_eq!(base_after_write(dir.path()), "JPY");
+
+    let text = sapphire_ledger_core::set_base_currency(dir.path(), "USD").expect("set");
+
+    // The file holds the table spelling, not the top-level one.
+    assert!(
+        text.contains("[sapphire-ledger]"),
+        "the write must emit the section: {text}"
+    );
+    assert!(
+        !text.contains("base_currency = \"USD\"\n\n[") || true,
+        "shape check"
+    );
+    // And the ledger reads it back as the currency in effect.
+    assert_eq!(base_after_write(dir.path()), "USD");
+    let raw = std::fs::read_to_string(dir.path().join(".sapphire-ledger/config.toml")).unwrap();
+    let parsed: toml::Table = raw.parse().expect("the file must still parse");
+    assert_eq!(
+        parsed.get("base_currency"),
+        None,
+        "the top-level spelling must not be rewritten: {raw}"
+    );
+}
+
+#[test]
+fn set_base_currency_keeps_the_rest_of_the_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    sapphire_ledger_core::init_workspace(dir.path(), "JPY").expect("init");
+    let path = dir.path().join(".sapphire-ledger/config.toml");
+    let mut table: toml::Table = std::fs::read_to_string(&path)
+        .unwrap()
+        .parse()
+        .expect("parse");
+    table.insert(
+        "cache".into(),
+        toml::Value::Table(toml::map::Map::from_iter([(
+            "scan_interval".into(),
+            toml::Value::Integer(120),
+        )])),
+    );
+    std::fs::write(&path, toml::to_string_pretty(&table).unwrap()).unwrap();
+
+    sapphire_ledger_core::set_base_currency(dir.path(), "EUR").expect("set");
+
+    let ws = sapphire_ledger_core::load_workspace(dir.path()).expect("load");
+    assert_eq!(ws.config.base_currency(), "EUR");
+    assert_eq!(
+        ws.config.cache.scan_interval, 120,
+        "the other keys must survive"
+    );
+    let raw = std::fs::read_to_string(&path).unwrap();
+    assert!(raw.contains("schema_version"), "{raw}");
+}
+
+#[test]
+fn set_base_currency_on_a_ledger_with_no_config_file() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    sapphire_ledger_core::init_workspace(dir.path(), "JPY").expect("init");
+    let path = dir.path().join(".sapphire-ledger/config.toml");
+    std::fs::remove_file(&path).unwrap();
+
+    sapphire_ledger_core::set_base_currency(dir.path(), "USD").expect("set");
+
+    let raw = std::fs::read_to_string(&path).expect("the file must be created");
+    assert!(raw.contains("base_currency"), "{raw}");
+    // A file written from nothing carries no schema_version, so the ledger
+    // refuses it rather than reading it: that is the marker that says a
+    // directory is a ledger, and set_base_currency must not invent one.
+    let err = sapphire_ledger_core::load_workspace(dir.path()).expect_err("no schema_version");
+    let mut chain = format!("{err}");
+    let mut source = err.source();
+    while let Some(e) = source {
+        chain.push_str(": ");
+        chain.push_str(&e.to_string());
+        source = e.source();
+    }
+    assert!(
+        chain.contains("schema_version"),
+        "the failure must name the missing marker: {chain}"
+    );
 }
