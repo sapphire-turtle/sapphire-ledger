@@ -51,7 +51,7 @@ fn workspace(
             base_currency: "JPY".into(),
             base_currency_setting: None,
             cache: Default::default(),
-            },
+        },
         accounts,
         transactions,
         assertions,
