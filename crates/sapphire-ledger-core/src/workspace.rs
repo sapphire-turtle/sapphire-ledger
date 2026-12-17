@@ -170,7 +170,6 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
         base_currency: base_currency.to_string(),
         base_currency_setting: None,
         cache: CacheConfig::default(),
-        written_in: None,
     };
     let toml::Value::Table(ours) = toml::Value::try_from(config.to_table())? else {
         unreachable!("a struct serializes to a table");

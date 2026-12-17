@@ -11,7 +11,7 @@ pub const CURRENT_SCHEMA_VERSION: u32 = 2;
 /// The key this setting is declared under: the same one the server's
 /// `AppSettings::defs()` declares, so the Settings page edits the key the
 /// ledger reads.
-pub const BASE_CURRENCY_KEY: &str = "sapphire-ledger.base_currency";
+pub const BASE_CURRENCY_KEY: &str = "base_currency";
 
 /// The table that spelling lives under, and the file it lives in.
 pub const BASE_CURRENCY_SECTION: &str = "sapphire-ledger";
@@ -45,10 +45,6 @@ pub struct Config {
     pub base_currency_setting: Option<String>,
     #[serde(default)]
     pub cache: CacheConfig,
-    /// The section this ledger's base currency is written in, kept so a write
-    /// puts back what was read rather than a guess.
-    #[serde(default, skip)]
-    pub written_in: Option<String>,
 }
 
 /// The ledger as it is read: the derived shape, plus the table's own spelling
@@ -69,7 +65,6 @@ impl From<ConfigTable> for Config {
             base_currency: t.base_currency,
             base_currency_setting: None,
             cache: t.cache,
-            written_in: None,
         }
     }
 }
@@ -91,7 +86,6 @@ impl<'de> Deserialize<'de> for Config {
                 ))
             })?;
             config.base_currency_setting = Some(currency.to_owned());
-            config.written_in = Some(BASE_CURRENCY_SECTION.to_owned());
         }
         Ok(config)
     }
@@ -129,12 +123,7 @@ impl Config {
             "schema_version".into(),
             toml::Value::Integer(self.schema_version as i64),
         );
-        table.insert(
-            self.written_in
-                .clone()
-                .unwrap_or_else(|| BASE_CURRENCY_SECTION.to_owned()),
-            toml::Value::Table(section),
-        );
+        table.insert(BASE_CURRENCY_SECTION.into(), toml::Value::Table(section));
         if self.cache != CacheConfig::default() {
             table.insert(
                 "cache".into(),
@@ -183,7 +172,6 @@ mod tests {
             base_currency: base.into(),
             base_currency_setting: table.map(str::to_owned),
             cache: CacheConfig::default(),
-            written_in: table.map(|_| BASE_CURRENCY_SECTION.to_owned()),
         }
     }
 

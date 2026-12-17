@@ -526,7 +526,7 @@ scan_interval = 60         # reserved for a future mtime-rescan consumer; unread
 *conversion* is built on top of the price log (see [Price
 log](#price-log-pricesrs)). Without it, only per-currency views are possible.
 
-**Two spellings, one key.** `sapphire-ledger.base_currency` is the key the
+**Two spellings, one key.** `base_currency` inside `[sapphire-ledger]` is the key the
 server declares ([`BASE_CURRENCY`](../crates/sapphire-ledger-server/src/lib.rs))
 and the one the Settings page shows and edits. Every ledger written before
 that key was declared has it at the top level instead, and both are read: the
@@ -534,7 +534,12 @@ table's spelling wins, the top-level one is the fallback, and a blank table
 value is treated as absent rather than as a currency. A write emits one
 spelling only — the table's — so a ledger converges on the declared key
 instead of carrying two copies that can disagree. `init` writes the table
-spelling from the first release that has it.
+spelling from the first release that has it. On disk it reads:
+
+```toml
+[sapphire-ledger]
+base_currency = "JPY"
+```
 
 ## Validation pipeline
 

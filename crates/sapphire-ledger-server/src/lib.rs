@@ -34,7 +34,7 @@ use sapphire_framework::server::{
 
 /// The ledger's own settings key: the base currency, in the table the Settings
 /// page shows. `core` reads the same key from the workspace config.
-pub const BASE_CURRENCY: &str = "sapphire-ledger.base_currency";
+pub const BASE_CURRENCY: &str = "base_currency";
 use sapphire_ledger_core::{LEDGER_CTX, LedgerState};
 
 /// The editions' version, which this crate shares, reported in every handshake.
@@ -142,6 +142,9 @@ impl AppSettings for LedgerSettings {
             // `validate_workspace`, so a changed base currency is picked up by
             // the next call rather than by a restart.
             apply: Apply::Live,
+            // No SettingDef default: the ledger's own `base_currency` is
+            // always present (init writes it), so the setting never needs a
+            // fallback value of its own.
             default: None,
             section: "Ledger".to_owned(),
             doc: "The currency a series query reports in when it does not name one.".to_owned(),
