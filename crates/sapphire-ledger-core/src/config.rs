@@ -230,6 +230,16 @@ mod tests {
     }
 
     #[test]
+    fn a_hand_written_table_spelling_is_read() {
+        // The form docs/design.md shows, written by hand rather than by a
+        // previous write of this build.
+        let text = "schema_version = 2\nbase_currency = \"JPY\"\n\n[sapphire-ledger]\nbase_currency = \"USD\"\n";
+        let c: Config = toml::from_str(text).expect("the documented form must parse");
+        assert_eq!(c.base_currency(), "USD");
+        assert_eq!(c.base_currency_setting.as_deref(), Some("USD"));
+    }
+
+    #[test]
     fn a_ledger_with_only_the_top_level_spelling_still_reads() {
         let text = "schema_version = 2\nbase_currency = \"JPY\"\n";
         let c: Config = toml::from_str(text).expect("an old ledger must still parse");
