@@ -148,6 +148,12 @@ impl LedgerView {
 
     /// The side pane: the open form, else the picked transaction or account.
     pub fn side_ui(&mut self, ui: &mut egui::Ui, side: &mut Side) {
+        // Drain replies here too: a form opened from the rail on a non-Ledger
+        // screen never goes through `ui`, so its write replies would otherwise
+        // sit in the channel until the person returns to the Ledger.
+        if self.drain_replies() {
+            side.close();
+        }
         egui::ScrollArea::vertical().show(ui, |ui| {
             if self.editor.is_some() {
                 self.form_ui(ui, side);
@@ -347,6 +353,31 @@ impl LedgerView {
         self.editor = Some(editor);
         self.form_error = None;
         side.open();
+    }
+
+    /// Whether a write can be sent: the books loaded and no load error.
+    /// The rail's "New transaction" action is gated on this, same as the
+    /// toolbar button.
+    pub fn can_write(&self) -> bool {
+        self.load_error.is_none() && self.books.is_some()
+    }
+
+    /// Whether a form is open in the side pane. `Views::side_ui` uses this to
+    /// delegate to the Ledger on any screen while a form is open.
+    pub fn form_open(&self) -> bool {
+        self.editor.is_some()
+    }
+
+    /// Open a new transaction form in the side pane, from the rail's action.
+    /// Works on any screen; `Views::side_ui` draws it whenever a form is open.
+    /// Gated on `can_write`, same as the toolbar button. A form already open
+    /// is left alone — the rail action never discards typed data.
+    pub fn new_transaction(&mut self, side: &mut Side) {
+        if !self.can_write() || self.editor.is_some() {
+            return;
+        }
+        let currency = self.default_currency();
+        self.open_editor(Editor::Transaction(TxForm::new(today(), &currency)), side);
     }
 
     /// Drops the open form: back to the picked item, or out of the pane if
@@ -1197,6 +1228,54 @@ mod tests {
         assert!(!view.drain_replies());
         assert!(view.editor.is_none());
         assert_eq!(view.picked, Some(Pick::Account("a".into())));
+    }
+
+    #[test]
+    fn side_ui_drains_replies_so_a_rail_form_completes_off_ledger() {
+        let (_rt, mut view) = view();
+        // Load books so the view is writable, then open a form via the rail path.
+        view.replies
+            .0
+            .send(Reply::Books(Ok(books(
+                vec![account("a", "Assets:Cash")],
+                vec![],
+            ))))
+            .unwrap();
+        view.drain_replies();
+        view.editor = Some(Editor::Transaction(TxForm::new("2026-12-15".into(), "JPY")));
+        // A write reply arrives; side_ui must drain it (the rail form never
+        // goes through `ui`, so this is the only place it can be drained).
+        view.replies
+            .0
+            .send(Reply::Written(Sent::Transaction, Ok("recorded".into())))
+            .unwrap();
+        // Simulate what side_ui does at the top: drain, and close the pane.
+        assert!(view.drain_replies());
+        assert!(view.editor.is_none());
+        assert!(view.notice.as_deref().unwrap().contains("recorded"));
+    }
+
+    #[test]
+    fn the_rail_action_is_gated_on_writable_books() {
+        let (_rt, mut view) = view();
+        // No books yet: not writable.
+        assert!(!view.can_write());
+        assert!(!view.form_open());
+
+        // Books loaded: writable.
+        view.replies
+            .0
+            .send(Reply::Books(Ok(books(
+                vec![account("a", "Assets:Cash")],
+                vec![],
+            ))))
+            .unwrap();
+        view.drain_replies();
+        assert!(view.can_write());
+
+        // A load error makes it not writable again.
+        view.load_error = Some("server gone".into());
+        assert!(!view.can_write());
     }
 
     #[test]
