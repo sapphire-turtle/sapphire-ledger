@@ -13,12 +13,13 @@ use axum::extract::{RawQuery, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use chrono::NaiveDate;
 use sapphire_ledger_api::{
     self as api, AccountType, BudgetLine, GroupBy, Interval, Measure, QuerySeriesParams,
     SeriesQuery,
 };
-use sapphire_ledger_mcp::StateSource;
+
+use crate::methods::{StateSource, run_query_series};
+
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -87,7 +88,7 @@ impl From<SeriesParams> for QuerySeriesParams {
 /// One value of one result series.
 #[derive(Serialize)]
 struct Row {
-    date: NaiveDate,
+    date: jiff::civil::Date,
     series: String,
     value: f64,
 }
@@ -106,8 +107,8 @@ async fn series(State(source): State<StateSource>, RawQuery(query): RawQuery) ->
         Err(e) => return error(StatusCode::SERVICE_UNAVAILABLE, e.to_string()),
     };
     let guard = state.lock().unwrap_or_else(|e| e.into_inner());
-    let today = chrono::Local::now().date_naive();
-    match sapphire_ledger_mcp::run_query_series(guard.workspace(), &params.into(), today) {
+    let today = jiff::ZonedDateTime::now().date();
+    match run_query_series(guard.workspace(), &params.into(), today) {
         Ok(result) => Json(rows(&result)).into_response(),
         Err(e) => error(StatusCode::BAD_REQUEST, format!("{e:#}")),
     }

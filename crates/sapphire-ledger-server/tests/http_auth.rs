@@ -10,9 +10,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use sapphire_framework::ipc::Endpoint;
-use sapphire_framework::keys::{AuthConfig, Authenticated, GrainId, Verdict, Verifier};
+use sapphire_framework::keys::{
+    Access, AuthConfig, Authenticated, KeyId, ProfileId, Verdict, Verifier,
+};
 use sapphire_framework::server::{HttpConfig, ServerConfig};
-use sapphire_ledger::serve;
+use sapphire_ledger_cli as serve;
+use sapphire_ledger_cli::Edition;
 use sapphire_ledger_core::{AppKind, LEDGER_CTX};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
@@ -24,8 +27,10 @@ impl Verifier for OneToken {
     async fn verify(&self, token: &str) -> Verdict {
         if token == "good-token" {
             Verdict::Accepted(Authenticated {
-                id: GrainId::NIL,
+                id: KeyId::new("test-key").unwrap(),
                 name: "grafana".into(),
+                profile: ProfileId::new("admin").unwrap(),
+                access: Access::Admin,
             })
         } else {
             Verdict::Refused
@@ -91,7 +96,7 @@ async fn the_route_is_mounted_behind_the_token() {
     let endpoint = Endpoint::in_dir(LEDGER_CTX.app_name, tmp.path().join("run"));
     std::fs::create_dir_all(tmp.path().join("run")).unwrap();
     let addr = free_port();
-    let server = serve::build()
+    let server = serve::build(Edition::Headless)
         .endpoint(endpoint)
         .config(ServerConfig {
             http: HttpConfig {

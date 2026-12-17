@@ -593,9 +593,11 @@ non-goal here, not a stopgap for a slow walk that hasn't been measured yet.
 
 ```
 sapphire-ledger/
-├── cli/                     # `sapphire-ledger`, the one binary: CLI, app server, `mcp`
-├── desktop/                 # egui GUI: a client of the app server
+├── headless/                # `sapphire-ledger-headless`: the `sapphire-ledger` binary without the GUI
+├── desktop/                 # egui GUI, a client of the app server; its binary runs the same commands
 └── crates/
+    ├── sapphire-ledger-cli/    # the command line both editions run
+    ├── sapphire-ledger-server/ # the app server (`sapphire-ledger serve`) and its duplicate-id watch
     ├── sapphire-ledger-api/   # the server's methods, their parameters and results — what a client links
     ├── sapphire-ledger-core/  # data model, record I/O, migration, validation, write path
     └── sapphire-ledger-mcp/   # the ledger's MCP tools and server methods — LIBRARY only
@@ -622,8 +624,8 @@ has selected:
   agent launches as a child process. It dials the running server and never
   starts one; a missing server is reported per call, and the next call tries
   again.
-- **HTTP** — `/mcp` on the server's HTTP listener, behind the workgroup's
-  external-device tokens, when `server.toml` turns it on. See [Server:
+- **HTTP** — `/mcp` on the server's HTTP listener, behind the workspace's
+  API keys, when `config.toml` turns it on. See [Server:
   `sapphire-ledger serve`](#server-sapphire-ledger-serve) below.
 
 The two halves live in `sapphire-ledger-mcp`:
@@ -645,11 +647,12 @@ one definition serve both.
 
 ### Tools
 
-Nineteen tools of the ledger's own, declared in
-[`tools.rs`](../crates/sapphire-ledger-mcp/src/tools.rs): nine read, ten
-write. Beside them the framework's read-only tools (`status`,
+Twenty tools of the ledger's own, declared in
+[`tools.rs`](../crates/sapphire-ledger-mcp/src/tools.rs): nine read, eleven
+write. The reading ones carry `read_only_hint = true`, which is what lets a
+read-only API key call them (a unit test pins the set). Beside them the framework's read-only tools (`status`,
 `workspace_show`, `workspace_search`, `workspace_read_file`,
-`workspace_list_dir`, `workgroup_show`, `device_list`). The framework's raw
+`workspace_list_dir`, `device_list`). The framework's raw
 file writes are deliberately left out: a record written without the ledger's
 checks can leave the books unbalanced. Descriptions below are the tools' own
 `#[tool(description = ...)]` text, condensed to one line each.
@@ -663,6 +666,7 @@ checks can leave the books unbalanced. Descriptions below are the tools' own
 | `validate_workspace` | Re-read the ledger from disk and report every validation issue. Empty array means consistent; a stale `account_name` alone is NOT an issue. |
 | `add_account` | Create an account. Fails if one with that name already exists. Every account a posting names must be created first. Returns the new account's id. `default_tags` are copied into the transactions later recorded against it. |
 | `add_transaction` | Record a transaction. Postings must sum to zero per currency, and every account named must already exist. The posting accounts' default tags are added to `tags` unless `apply_default_tags` is false. Nothing is written if validation fails. |
+| `add_transactions` | Record several transactions in one call, each as `add_transaction` takes it — a statement or a CSV in one call rather than one per row. All are checked before any is written; if one fails, none is written and the error names its position (`#1` is the first). |
 | `add_assertion` | Record a balance assertion: what an account should hold at the END of a date. A mismatch is a hard error when the books are checked. |
 | `add_price` | Record an observed exchange rate in the price log: one unit of `base` costs `rate` units of `quote` on `date`. |
 | `list_budgets` | List every budget: name, tag, currency, monthly amount and the accounts it is paid from. |
@@ -693,32 +697,30 @@ init` and `workspace select` it.
 
 ### Server: `sapphire-ledger serve`
 
-**Built.** Since #19 there is one binary. `sapphire-ledger serve` — or a bare
-`sapphire-ledger`, which is the same thing and what an installed service
-runs — is the ledger's
+**Built.** Since #19 there is one command, `sapphire-ledger`, which both
+editions (the headless one and the desktop app, #62) put on PATH.
+`sapphire-ledger serve` — what an installed service runs, from the
+`sapphire-ledger-server` library — is the ledger's
 [sapphire-framework](https://github.com/sapphire-turtle/sapphire-framework)
 app server: the framework's `AppServer` (IPC socket, the current workspace,
 signals, `<data dir>/logs/app.log`) plus what is the ledger's own — sync
-through the host's `sapphire-bridge`, the `sapphire-ledger.*` methods its
+over the app's own endpoint with the workspace's other devices, the `sapphire-ledger.*` methods its
 MCP tools call, and the duplicate-id watch. The framework's other verbs
 (`status`, `service install|uninstall|status`,
-`workspace init|select|show|move|remove|map`, `workgroup …`, `device …`,
-`embedding …`, `external-device …`, `mcp`) are flattened into the same command line
-beside the ledger's own. The original reasoning for `/mcp` lives in
+`workspace init|select|join|show|move|remove`, `device …`, `api-key …`, `config …`,
+`update`, `mcp`) are flattened into the same command line beside the ledger's own.
+Since sapphire-framework 0.30 the server syncs on its own: there is no
+`sapphire-bridge` and no workgroup, and the workspace's devices are its ledger
+(`.sapphire-ledger/devices/`). The original reasoning for `/mcp` lives in
 [`docs/superpowers/specs/2026-09-02-ledger-server-design.md`](superpowers/specs/2026-09-02-ledger-server-design.md);
-its key-file and user/device sections were superseded by sapphire-framework
-0.15's external devices, described below.
+its key-file and user/device sections were superseded by sapphire-framework's
+API keys (0.24; 0.15 to 0.23 had the workgroup's external devices), described below.
 
 **The server serves one workspace: the one selected.** `--ledger-dir` is for
 the ledger's own verbs; the server serves whatever `workspace select` (or
-`workspace init`, `workspace map`) last chose, remembered in
+`workspace init`, `workspace join`) last chose, remembered in
 `<config dir>/workspace.toml` across restarts. The MCP tools and the watch
 follow a switch without a restart.
-
-**A missing bridge is not fatal.** With no `sapphire-bridge` running the
-server starts without sync and says so in its log; sync starts with the next
-server start after the bridge is up. Any other bridge failure — another
-version, say — stops the start.
 
 **The ledger's own verbs still work on the files directly.** `init`, `check`
 and the write commands do not go through the server: the ledger keeps
@@ -726,24 +728,31 @@ no cache a second process could collide on, so they need nothing from it. A
 running server notices their writes the way it notices a human's editor.
 Routing them over IPC instead is a later step.
 
-**HTTP settings live in `<config dir>/server.toml`**, not in flags, because
-the service manager starts the binary as plain `serve`. The file is the
-framework's (`ServerConfig`), shared by every sapphire app:
+**HTTP settings live in `<config dir>/config.toml`**, not in flags, because
+the service manager starts the binary as plain `serve`. The tables are the
+framework's (`ServerConfig`), shared by every sapphire app, and
+`sapphire-ledger config list|get|set|unset` edits them by key
+(`http.listen`, `http.allowed_hosts`, `http.mcp.enabled`), with `--restart`
+to apply the change:
 
 ```toml
 [http]
 listen = "127.0.0.1:3173"      # the ledger's default when omitted
 allowed_hosts = ["ledger.example.net"]
 
-[mcp]
-http = true                    # serve /mcp; off by default
+[http.mcp]
+enabled = true                 # serve /mcp; off by default
 ```
 
 A missing file is all defaults — `/mcp` **off**; an unknown key is an error,
-so a typo cannot quietly fall back to loopback. The ledger's earlier format
-(`[http] enabled` / `addr`) is one such error: rename `addr` to `listen` and
-replace `enabled = true` with `[mcp] http = true`. A listener that cannot
-bind is logged and does not stop the server.
+so a typo cannot quietly fall back to loopback. The file used to be
+`server.toml`, with `[mcp] http = true` for what is now `[http.mcp] enabled`:
+the server moves `server.toml` over to `config.toml` on its first start
+(keeping it as `server.toml.v1`), and a file that still has `[mcp]` is
+refused with a message saying where the setting went. The ledger's earlier
+format (`[http] enabled` / `addr`) is an error too: rename `addr` to `listen`
+and replace `enabled = true` with `[http.mcp] enabled = true`. A listener
+that cannot bind is logged and does not stop the server.
 
 **The `Host` allowlist is never empty.** rmcp refuses any request whose
 `Host` header isn't on an allowlist, and its own default is loopback-only.
@@ -752,27 +761,29 @@ list is never handed to rmcp, which would read that as "allow every host"
 instead of "loopback only". `listen` is what widens the bind, and
 `allowed_hosts` is what widens this list. With `/mcp` on and bound beyond
 loopback with no `allowed_hosts` at all, `sapphire-ledger serve` **refuses
-to start**: a wide bind with an empty allowlist would 403 every request,
+to start**, and `config set` refuses to write it: a wide bind with an empty allowlist would 403 every request,
 which is useless rather than dangerous, and would present as a client bug
 rather than a configuration mistake.
 
 **TLS is out of scope.** `/mcp` is plain HTTP, and has
 no plans to speak anything else, so any bind past loopback puts every
-device's bearer token on the wire in cleartext. Put it behind a reverse
+client's bearer token on the wire in cleartext. Put it behind a reverse
 proxy that terminates TLS, or reach it over a network that is already
 encrypted (a WireGuard or Tailscale interface, say), rather than exposing
 `listen` directly.
 
-**Clients are the workgroup's external devices.** A bearer token belongs to
-an external device in the workgroup's ledger (`external_devices/<id>.toml`,
-synced by the bridge), which lists the applications it may use. The ledger
-keeps only the token's SHA-256; the token itself is shown once, by
-`external-device add` or `rotate`. `/mcp` asks the bridge about every
-presented token through the framework's `BridgeVerifier`, which caches a
-success for 30 seconds — so a `retire` or `rotate` takes effect within that
-long, with no restart. A refused token is 401; with the bridge not running
-every request is 503, because the token may well be fine. This server holds
-no key file and no user registry of its own.
+**Clients hold the workspace's API keys.** A bearer token belongs to an API
+key kept in the served workspace (`<root>/.sapphire-ledger/api_keys/<id>.toml`,
+synced with it), so nothing else is needed to check one. The store
+keeps only the token's hash; the token itself is shown once, by
+`api-key add` or `rotate` (`external-device` is a hidden alias for one
+release). Every key has a profile: `read-only` may call only the MCP tools
+marked `readOnlyHint` (the ledger's reading tools and the framework's), and
+`read-write` (or `admin`) everything. A refused token is 401, a call its
+profile does not allow 403. Keys the workgroup's external devices held before
+0.24 are imported once, keeping their tokens, as **read-only**: an agent that
+records entries over HTTP needs a new key, `api-key add <name> --profile
+read-write`. This server holds no user registry of its own.
 
 **`/api/series` answers one series query for Grafana.** The ledger's own
 route ([`http.rs`](../cli/src/http.rs)) is on the same listener as `/mcp`,
@@ -835,15 +846,15 @@ A first-time setup:
 sapphire-ledger init ~/ledger                         # the ledger's files
 sapphire-ledger service install                       # or run `sapphire-ledger serve` in a terminal
 sapphire-ledger workspace select ~/ledger             # what the server serves
-sapphire-ledger external-device add laptop            # token to stdout, once; needs the bridge
+sapphire-ledger api-key add laptop --profile read-write  # token to stdout, once
 sapphire-ledger status
 ```
 
 `init` and `workspace init` can come in either order: `init` completes a
 marker the framework made, keeping its `[workspace.*]` tables.
 
-`last_updated_by` is not implemented. `Authenticated` carries the external
-device's id and name — that is the hook the field will use once it exists,
+`last_updated_by` is not implemented. `Authenticated` carries the API key's
+id and name — that is the hook the field will use once it exists,
 but no record schema has the field yet.
 
 ### Library API shape
@@ -855,8 +866,9 @@ but no record schema has the field yet.
   unit tests pin the ledger's behaviour without a server.
 - `sapphire_ledger_mcp::service()` is the `McpService` handed to
   `AppServer::mcp`, building a `LedgerTools` per session.
-- `serve::build()` is the whole server minus the bridge, which the
-  integration test (`cli/tests/mcp_tools.rs`) runs and drives over IPC.
+- `sapphire_ledger_server::build()` is the whole server minus sync,
+  which the integration test (`crates/sapphire-ledger-server/tests/mcp_tools.rs`)
+  runs and drives over IPC.
 
 ## Licensing
 
@@ -864,7 +876,9 @@ but no record schema has the field yet.
 |---|---|
 | `sapphire-ledger-core` | MIT OR Apache-2.0 |
 | `sapphire-ledger-mcp`  | MIT OR Apache-2.0 |
-| `sapphire-ledger` (`cli/`) | MIT OR Apache-2.0 |
+| `sapphire-ledger-cli` | MIT OR Apache-2.0 |
+| `sapphire-ledger-server` | MIT OR Apache-2.0 |
+| `sapphire-ledger-headless` (`headless/`) | MIT OR Apache-2.0 |
 | `sapphire-ledger-desktop` | MIT OR Apache-2.0 (initial) |
 
 Permissive everywhere for MVP. If a desktop or mobile build is eventually
@@ -891,8 +905,8 @@ permissive until there is a reason to tighten it.
   with a duplicate-id watch; the framework's verbs sit beside the ledger's.
 - ✅ MCP on the framework's MCP (sapphire-framework#233): the ledger's tools
   call the server over IPC, served on stdio (`sapphire-ledger mcp`) and at
-  `/mcp` behind external-device tokens.
-- 🚧 Sync through the bridge is wired but not yet exercised end to end; the
+  `/mcp` behind the workspace's API keys.
+- 🚧 Sync is wired but not yet exercised end to end; the
   ledger's own verbs still write the files directly rather than over IPC.
 - ✅ CLI write commands (`account add`, `tx add`, `assertion add`, `price add`, `tx list`).
 - ✅ Desktop GUI (`sapphire-ledger-desktop`): a pure client of the running

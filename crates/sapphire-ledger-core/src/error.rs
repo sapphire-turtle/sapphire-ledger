@@ -3,10 +3,15 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum Error {
-    #[error("I/O error: {0}")]
+    #[error(transparent)]
     Io(#[from] std::io::Error),
 
-    #[error("TOML parse error: {0}")]
+    /// `Io` and `TomlParse` are transparent: the inner error already
+    /// announces itself ("TOML parse error at line 1, column 6", or the OS
+    /// message for I/O), and `#[from]` also registers it as `source()`. A
+    /// non-transparent variant embeds that text in its own `Display` as
+    /// well, so every chain-aware renderer prints the reason twice.
+    #[error(transparent)]
     TomlParse(#[from] toml::de::Error),
 
     #[error("TOML serialize error: {0}")]
@@ -18,7 +23,8 @@ pub enum Error {
     #[error("validation error: {0}")]
     Validation(String),
 
-    /// A record file that could not be read or parsed, named.
+    /// A failure at a named path: a record that could not be read or
+    /// parsed, or a write (or directory creation) that failed on one.
     ///
     /// `load_workspace` is fail-fast across every record in the ledger, and
     /// the MCP tools hand this text straight to an agent that can only act on
@@ -36,6 +42,16 @@ pub enum Error {
     #[error("{}", path.display())]
     Record {
         path: PathBuf,
+        #[source]
+        source: Box<Error>,
+    },
+
+    /// The record at `position` (counted from 1) of a batch write, which
+    /// refused or failed the whole batch. A context wrapper like
+    /// [`Error::Record`]: render the chain.
+    #[error("#{position} in the batch")]
+    InBatch {
+        position: usize,
         #[source]
         source: Box<Error>,
     },

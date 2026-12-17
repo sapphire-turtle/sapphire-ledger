@@ -7,9 +7,9 @@ use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
-use chrono::{Datelike, Months, NaiveDate};
-use sapphire_ledger::http;
+use jiff::civil::Date;
 use sapphire_ledger_core::{AccountType, LedgerState, Posting, ops};
+use sapphire_ledger_mcp::http;
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
 
@@ -19,7 +19,7 @@ struct Fixture {
     router: axum::Router,
 }
 
-fn date(raw: &str) -> NaiveDate {
+fn date(raw: &str) -> Date {
     raw.parse().unwrap()
 }
 
@@ -209,10 +209,14 @@ async fn label_names_the_series() {
 }
 
 /// From the first of this month to the last day of the month after next.
-fn around_today() -> (NaiveDate, NaiveDate, String) {
-    let today = chrono::Local::now().date_naive();
-    let from = today.with_day(1).unwrap();
-    let to = from + Months::new(3) - chrono::Days::new(1);
+fn around_today() -> (Date, Date, String) {
+    let today = jiff::ZonedDateTime::now().date();
+    let from = jiff::civil::date(today.year(), today.month(), 1);
+    let to = from
+        .checked_add(jiff::Span::new().months(3))
+        .unwrap()
+        .checked_sub(jiff::SignedDuration::from_hours(24))
+        .unwrap();
     (today, from, format!("interval=month&from={from}&to={to}"))
 }
 
@@ -225,7 +229,7 @@ async fn no_rows_after_today_for_flow() {
     let rows = body.as_array().unwrap();
     assert!(!rows.is_empty());
     for row in rows {
-        let date: NaiveDate = row["date"].as_str().unwrap().parse().unwrap();
+        let date: Date = row["date"].as_str().unwrap().parse().unwrap();
         assert!(date <= today, "a row after today: {row}");
     }
 }

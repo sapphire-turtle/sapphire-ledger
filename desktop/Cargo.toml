@@ -1,52 +1,95 @@
 [package]
 name = "sapphire-ledger-desktop"
-version = "0.1.0"
+# Released together with `sapphire-ledger-headless`, under its `v{version}`
+# tags (release-plz.toml).
+version = "0.6.0"
 edition.workspace = true
 description = "Desktop GUI for sapphire-ledger"
 license-file = "LICENSE"
 repository.workspace = true
 publish = false
 
+[[bin]]
+name = "sapphire-ledger-desktop"
+path = "src/main.rs"
+
+# The Windows console shim the package puts on `PATH` as `sapphire-ledger.exe`
+# (src/bin/console.rs).
+[[bin]]
+name = "sapphire-ledger-console"
+path = "src/bin/console.rs"
+required-features = ["package"]
+
+[features]
+# The release workflow's build: the package's start, its updater, its first run
+# and its service (src/package.rs). `cargo build` makes the plain binary.
+package = ["sapphire-framework/package"]
+
 [dependencies]
+# Every command but the window — `serve`, `mcp`, `tx`, `status`, … — runs the
+# CLI's own code, so this one binary does all the CLI does.
+sapphire-ledger-cli = { path = "../crates/sapphire-ledger-cli", version = "0.6.0" }
 # `eframe`: `gui::app::run` starts the window, and `gui::{eframe, egui}` are the
 # versions it renders with.
-sapphire-framework = { workspace = true, features = ["eframe", "ipc"] }
+sapphire-framework = { workspace = true, features = ["eframe", "ipc", "server"] }
+# The window's icon and app-menu entry (`LauncherSpec`'s icon), and whether this runs in a
+# package; the framework's version of it.
+corundum-framework-platform = "0.13.0"
 # The ledger's methods, their parameters and the records they answer with.
-# Nothing of the files: the desktop reads nothing from disk.
-sapphire-ledger-api = { path = "../crates/sapphire-ledger-api", version = "2.0.0" }
-# Plots for the Charts screen; 0.37 renders with egui 0.36, the framework's.
-egui_plot = "0.37"
-chrono.workspace = true
+# Nothing of the files: the window reads nothing from disk.
+sapphire-ledger-api = { path = "../crates/sapphire-ledger-api", version = "4.0.1" }
+# Plots for the Charts screen; 0.38 renders with egui 0.37, the framework's.
+egui_plot = "0.38"
+jiff.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
 tracing.workspace = true
+anyhow.workspace = true
+clap.workspace = true
 
 [dev-dependencies]
-# The real server, for the client test: `serve::build()`.
-sapphire-ledger = { path = "../cli", default-features = false }
-sapphire-ledger-core = { path = "../crates/sapphire-ledger-core", version = "0.1.0", default-features = false }
+# The real server, for the client test: `sapphire_ledger_server::build()`.
+sapphire-ledger-server = { path = "../crates/sapphire-ledger-server", default-features = false }
+sapphire-ledger-core = { path = "../crates/sapphire-ledger-core", version = "0.4.2", default-features = false }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "time"] }
 
+[build-dependencies]
+# The app icon in the Windows executable (`build.rs`).
+corundum-framework-build = "0.13.0"
+
+# The package (sapphire-turtle/.github's release-packager.yml, corundum-framework#103): the
+# window's binary, built with the `package` feature; the release workflow adds the Windows
+# console shim as `sapphire-ledger.exe`. The product name is the launcher's
+# (`LauncherSpec::name`), so the installer's shortcut and the launcher's entry coincide. The
+# icons are rendered into `icons/` by the `icons` example before packaging.
+[package.metadata.packager]
+productName = "Sapphire Ledger"
+identifier = "org.sapphire-turtle.sapphire-ledger"
+category = "Finance"
+binaries = [{ path = "sapphire-ledger-desktop", main = true }]
+icons = ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"]
+
 # `cargo binstall --git https://github.com/sapphire-turtle/sapphire-ledger sapphire-ledger-desktop`
 # downloads the release file instead of building it (this crate is not on crates.io), following
-# sapphire-framework's ci/README.md#conventions: the files are bare binaries named
-# `<binary>-<os>-<arch>`, so each release platform names its own. quick-install is a third
-# party's build: only this repository's files, or a build from source, are installed.
+# sapphire-turtle/.github's README.md#conventions: the files are bare binaries named
+# `<binary>-<os>-<arch>`, so each release platform names its own; they sit in the `v{version}`
+# release the headless edition makes. quick-install is a third party's build: only this
+# repository's files, or a build from source, are installed.
 [package.metadata.binstall]
 pkg-fmt = "bin"
 disabled-strategies = ["quick-install"]
 
 [package.metadata.binstall.overrides.x86_64-unknown-linux-gnu]
-pkg-url = "{ repo }/releases/download/desktop-v{ version }/{ name }-linux-x86_64"
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-linux-x86_64"
 
 [package.metadata.binstall.overrides.aarch64-unknown-linux-gnu]
-pkg-url = "{ repo }/releases/download/desktop-v{ version }/{ name }-linux-aarch64"
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-linux-aarch64"
 
 [package.metadata.binstall.overrides.aarch64-apple-darwin]
-pkg-url = "{ repo }/releases/download/desktop-v{ version }/{ name }-macos-aarch64"
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-macos-aarch64"
 
 [package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
-pkg-url = "{ repo }/releases/download/desktop-v{ version }/{ name }-windows-x86_64.exe"
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-windows-x86_64.exe"

@@ -1,6 +1,6 @@
 [package]
 name = "sapphire-ledger-core"
-version = "0.1.0"
+version = "0.4.2"
 edition.workspace = true
 description.workspace = true
 license.workspace = true
@@ -14,7 +14,7 @@ redb-store = ["sapphire-workspace/redb-store"]
 
 [dependencies]
 serde.workspace = true
-chrono.workspace = true
+jiff.workspace = true
 grain-id.workspace = true
 thiserror.workspace = true
 toml.workspace = true

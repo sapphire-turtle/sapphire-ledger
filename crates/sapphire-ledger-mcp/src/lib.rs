@@ -11,6 +11,7 @@
 //! The methods' names, parameters and results are `sapphire-ledger-api`'s,
 //! which a client links in place of this crate.
 
+pub mod http;
 pub mod methods;
 pub mod tools;
 mod wire;

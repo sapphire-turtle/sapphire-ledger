@@ -32,11 +32,14 @@ pub trait MarkdownRecord: Serialize + DeserializeOwned + Clone {
     fn set_body(&mut self, body: Option<String>);
 }
 
-/// Tag a failure with the file it came from.
+/// Tag a failure with the file or directory it came from.
 ///
 /// `load_workspace` is fail-fast across the whole ledger, so without the path
 /// a single bad record aborts the load with a parse error naming a line
-/// number in a file nobody can identify.
+/// number in a file nobody can identify. The same goes for a write that
+/// fails on its own: a bare `Permission denied (os error 13)` names nothing
+/// an agent can act on, so the write paths wrap with this too, the way the
+/// read paths do (see `write_creating_parents`, `init_workspace`).
 pub(crate) fn at(path: &Path) -> impl Fn(Error) -> Error + '_ {
     move |source| Error::Record {
         path: path.to_path_buf(),
@@ -104,9 +107,9 @@ pub fn save_markdown<T: MarkdownRecord>(path: &Path, record: &T) -> Result<()> {
 
 fn write_creating_parents(path: &Path, text: &str) -> Result<()> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
+        fs::create_dir_all(parent).map_err(|e| at(parent)(e.into()))?;
     }
-    fs::write(path, text)?;
+    fs::write(path, text).map_err(|e| at(path)(e.into()))?;
     Ok(())
 }
 
@@ -120,10 +123,15 @@ pub fn walk_files(root: &Path, extension: &str) -> Result<Vec<PathBuf>> {
     }
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        for entry in fs::read_dir(&dir)? {
-            let entry = entry?;
+        // The read paths reach this through `load_workspace`, which is
+        // fail-fast across the whole ledger: an unreadable directory still
+        // aborts the load with a bare `Permission denied`, so each call
+        // names the directory it is reading (#101).
+        let entries = fs::read_dir(&dir).map_err(|e| at(&dir)(e.into()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| at(&dir)(e.into()))?;
             let path = entry.path();
-            let file_type = entry.file_type()?;
+            let file_type = entry.file_type().map_err(|e| at(&dir)(e.into()))?;
             if file_type.is_dir() {
                 stack.push(path);
             } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == extension) {
