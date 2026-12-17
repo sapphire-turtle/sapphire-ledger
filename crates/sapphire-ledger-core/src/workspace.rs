@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use jiff::civil::Date;
 
 use crate::account::account_name_segments;
-use crate::config::{CURRENT_SCHEMA_VERSION, CacheConfig, Config};
+use crate::config::{
+    BASE_CURRENCY_KEY, BASE_CURRENCY_SECTION, CURRENT_SCHEMA_VERSION, CacheConfig, Config,
+};
 use crate::error::{Error, Result};
 
 pub const WORKSPACE_DIR: &str = ".sapphire-ledger";
@@ -182,4 +184,44 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
     }
 
     Ok(())
+}
+
+/// Write the base currency under the key the server declares, in the
+/// selected workspace's `config.toml` — the file the Settings page writes.
+///
+/// The framework's `config set` writes that file and refreshes its own
+/// in-memory values; nothing else in the ledger reads those, so without
+/// this the Settings page would edit a key the ledger never looks at. The
+/// write goes through the document, not through `Config::to_table`, so the
+/// rest of the file — and the top-level `base_currency` every older ledger
+/// carries — is left exactly as it is.
+///
+/// Returns the text now on disk, so a caller can log or show it.
+pub fn set_base_currency(root: &Path, currency: &str) -> Result<String> {
+    let path = root.join(WORKSPACE_DIR).join(CONFIG_FILE);
+    let document = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e.into()),
+    };
+    let mut table = document
+        .parse::<toml::Table>()
+        .map_err(|e| Error::Validation(format!("{}: {e}", path.display())))?;
+    let section = table
+        .entry(BASE_CURRENCY_SECTION)
+        .or_insert_with(|| toml::Value::Table(toml::map::Map::new()));
+    let toml::Value::Table(section) = section else {
+        return Err(Error::Validation(format!(
+            "`{BASE_CURRENCY_SECTION}` in {} is not a table",
+            path.display()
+        )));
+    };
+    section.insert(
+        BASE_CURRENCY_KEY.into(),
+        toml::Value::String(currency.to_owned()),
+    );
+    let text = toml::to_string_pretty(&table)
+        .map_err(|e| Error::Validation(format!("{}: {e}", path.display())))?;
+    fs::write(&path, &text)?;
+    Ok(text)
 }

@@ -16,6 +16,14 @@ pub const BASE_CURRENCY_KEY: &str = "base_currency";
 /// The table that spelling lives under, and the file it lives in.
 pub const BASE_CURRENCY_SECTION: &str = "sapphire-ledger";
 
+/// The table key the server's `AppSettings::defs()` declares for the base
+/// currency, in the form the framework's settings store writes it: a dotted
+/// path whose segments are the section and the key. `config.set` splits the
+/// key on `.` and writes the tables on its path, so this is the spelling the
+/// Settings page's write lands as — the one [`Config::base_currency_setting`]
+/// reads back.
+pub const BASE_CURRENCY_SETTING_KEY: &str = "sapphire-ledger.base_currency";
+
 /// The currency the ledger is reported in when a query names no other.
 ///
 /// It has two spellings in `.sapphire-ledger/config.toml`, and both are read:
@@ -123,6 +131,9 @@ impl Config {
             "schema_version".into(),
             toml::Value::Integer(self.schema_version as i64),
         );
+        // Only the section is inserted: the top-level spelling this struct
+        // also carries is never written back, so a write converges the file
+        // on the one key the Settings page shows.
         table.insert(BASE_CURRENCY_SECTION.into(), toml::Value::Table(section));
         if self.cache != CacheConfig::default() {
             table.insert(

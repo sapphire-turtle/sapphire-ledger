@@ -33,8 +33,14 @@ use sapphire_framework::server::{
 };
 
 /// The ledger's own settings key: the base currency, in the table the Settings
-/// page shows. `core` reads the same key from the workspace config.
-pub const BASE_CURRENCY: &str = "base_currency";
+/// page shows. A dotted path — section, then key — because that is the form
+/// the framework's settings store writes: `config.set` splits it on `.` and
+/// creates the tables on the path, so the write lands as
+/// `[sapphire-ledger] base_currency`. `core` reads that spelling back through
+/// [`sapphire_ledger_core::Config::base_currency_setting`], and
+/// [`sapphire_ledger_core::set_base_currency`] writes the same place for the
+/// CLI and the tests.
+pub const BASE_CURRENCY: &str = sapphire_ledger_core::BASE_CURRENCY_SETTING_KEY;
 use sapphire_ledger_core::{LEDGER_CTX, LedgerState};
 
 /// The editions' version, which this crate shares, reported in every handshake.
