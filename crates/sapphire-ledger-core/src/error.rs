@@ -23,7 +23,8 @@ pub enum Error {
     #[error("validation error: {0}")]
     Validation(String),
 
-    /// A record file that could not be read or parsed, named.
+    /// A failure at a named path: a record that could not be read or
+    /// parsed, or a write (or directory creation) that failed on one.
     ///
     /// `load_workspace` is fail-fast across every record in the ledger, and
     /// the MCP tools hand this text straight to an agent that can only act on
