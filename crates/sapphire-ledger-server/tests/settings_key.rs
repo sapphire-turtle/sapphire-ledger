@@ -18,9 +18,14 @@ fn the_settings_key_is_the_key_the_config_reads() {
         .expect("the declared key names a section and a key");
     assert_eq!(section, sapphire_ledger_core::BASE_CURRENCY_SECTION);
     assert_eq!(key, sapphire_ledger_core::BASE_CURRENCY_KEY);
-    // The dotted form and the table form must land on the same value.
-    let text = format!("schema_version = 2\n[sapphire-ledger]\n{key} = \"USD\"\n");
-    let c: Config = toml::from_str(&text).expect("the declared form must parse");
+    // The declared key must be the one the ledger's own reader looks under.
+    // Both spellings land on the same value: the table form the file holds,
+    // and the top-level form an older ledger carries.
+    let table = format!("schema_version = 2\n[{section}]\n{key} = \"USD\"\n");
+    let c: Config = toml::from_str(&table).expect("the declared form must parse");
+    assert_eq!(c.base_currency(), "USD");
+    let legacy = "schema_version = 2\nbase_currency = \"USD\"\n";
+    let c: Config = toml::from_str(legacy).expect("an older ledger must parse");
     assert_eq!(c.base_currency(), "USD");
 }
 
