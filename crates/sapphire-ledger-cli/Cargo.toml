@@ -20,17 +20,10 @@ redb-store = [
 [dependencies]
 sapphire-ledger-core = { path = "../sapphire-ledger-core", version = "0.4.2", default-features = false }
 sapphire-ledger-server = { path = "../sapphire-ledger-server", version = "0.6.0", default-features = false }
-sapphire-ledger-api = { path = "../sapphire-ledger-api", version = "4.0.1" }
-sapphire-ledger-mcp = { path = "../sapphire-ledger-mcp", version = "0.5.0", default-features = false }
 sapphire-framework = { workspace = true, features = ["server", "ipc", "mcp"] }
 anyhow.workspace = true
 jiff.workspace = true
 clap.workspace = true
 serde_json.workspace = true
-rust_decimal.workspace = true
-serde.workspace = true
 toml.workspace = true
-tracing.workspace = true
-axum = "0.8"
-serde_html_form = "0.2"
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "time"] }
+tokio = { workspace = true, features = ["rt-multi-thread"] }

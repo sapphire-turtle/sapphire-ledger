@@ -786,7 +786,7 @@ records entries over HTTP needs a new key, `api-key add <name> --profile
 read-write`. This server holds no user registry of its own.
 
 **`/api/series` answers one series query for Grafana.** The ledger's own
-route ([`http.rs`](../cli/src/http.rs)) is on the same listener as `/mcp`,
+route ([`http.rs`](../crates/sapphire-ledger-mcp/src/http.rs)) is on the same listener as `/mcp`,
 behind the same external-device token, and is served whatever `[mcp] http`
 says — so the listener is always up, on loopback by default. A `GET` takes
 `query_series`' parameters flat in the query string, with **one series per

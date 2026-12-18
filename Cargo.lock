@@ -6712,21 +6712,14 @@ name = "sapphire-ledger-cli"
 version = "0.6.0"
 dependencies = [
  "anyhow",
- "axum",
  "clap",
  "jiff",
- "rust_decimal",
  "sapphire-framework",
- "sapphire-ledger-api",
  "sapphire-ledger-core",
- "sapphire-ledger-mcp",
  "sapphire-ledger-server",
- "serde",
- "serde_html_form",
  "serde_json",
  "tokio",
  "toml",
- "tracing",
 ]
 
 [[package]]

@@ -116,7 +116,7 @@ The message is the one the IPC method gives for the same failure.
 
 ## The code
 
-### `cli/src/http.rs` — new
+### `sapphire-ledger-mcp/src/http.rs` — new
 
 The HTTP adapter, nothing else:
 
@@ -138,16 +138,17 @@ anyhow::Result<api::SeriesResult>` — which the method and the route both call,
 so the wire-to-core conversion stays in one place. The method's behaviour does
 not change.
 
-### `cli/src/serve.rs`
+### `sapphire-ledger-server/src/lib.rs`
 
 `build()` gives the same `CurrentLedger` to the methods and to the routes:
 `.http(http::routes(ledger))`. `build_oneshot()` mounts nothing, as now.
 
 ### Dependencies
 
-`cli` gains `axum` (0.8, the version the framework already pulls in) and
-`serde_html_form`. The framework's `http` feature is
-already on through `mcp`.
+`sapphire-ledger-mcp` gains `axum` (0.8, the version the framework already
+pulls in) and `serde_html_form`, and keeps the `http` framework feature it
+already had through `mcp`. The `cli` crate needs neither: it reaches the route
+only through the server, which mounts it.
 
 ## Testing
 
