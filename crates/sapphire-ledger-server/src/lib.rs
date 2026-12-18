@@ -27,9 +27,20 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use sapphire_framework::server::{
-    AppFiles, AppServer, AppSettings, FieldError, HttpConfig, ReleaseSource, SERVER_CONFIG_FILE,
-    ServerConfig, SettingDef, Settings, Staged, StatusRow, WorkspaceHost, serve_restarting,
+    AppFiles, AppServer, AppSettings, Apply, FieldError, HttpConfig, Kind, Process, ReleaseSource,
+    SERVER_CONFIG_FILE, Scope, ServerConfig, SettingDef, Settings, Staged, StatusRow,
+    WorkspaceHost, serve_restarting,
 };
+
+/// The ledger's own settings key: the base currency, in the table the Settings
+/// page shows. A dotted path — section, then key — because that is the form
+/// the framework's settings store writes: `config.set` splits it on `.` and
+/// creates the tables on the path, so the write lands as
+/// `[sapphire-ledger] base_currency`. `core` reads that spelling back through
+/// [`sapphire_ledger_core::Config::base_currency_setting`], and
+/// [`sapphire_ledger_core::set_base_currency`] writes the same place for the
+/// CLI and the tests.
+pub const BASE_CURRENCY: &str = sapphire_ledger_core::BASE_CURRENCY_SETTING_KEY;
 use sapphire_ledger_core::{LEDGER_CTX, LedgerState};
 
 /// The editions' version, which this crate shares, reported in every handshake.
@@ -124,7 +135,7 @@ pub fn check_exposure(addr: SocketAddr, allowed_hosts: &[String]) -> anyhow::Res
     )
 }
 
-/// The ledger's settings: no keys of its own, only [`check_exposure`] on the
+/// The ledger's settings: its base currency, plus [`check_exposure`] on the
 /// framework's `[http]` table.
 ///
 /// The framework runs it on the device's `config.toml` when the server starts
@@ -135,7 +146,23 @@ pub struct LedgerSettings;
 
 impl AppSettings for LedgerSettings {
     fn defs(&self) -> Vec<SettingDef> {
-        Vec::new()
+        vec![SettingDef {
+            key: BASE_CURRENCY.to_owned(),
+            kind: Kind::String { non_empty: true },
+            scopes: vec![Scope::Workspace],
+            overridable: false,
+            // Live: the ledger is reloaded before every write and every
+            // `validate_workspace`, so a changed base currency is picked up by
+            // the next call rather than by a restart.
+            apply: Apply::Live,
+            // No SettingDef default: the ledger's own `base_currency` is
+            // always present (init writes it), so the setting never needs a
+            // fallback value of its own.
+            default: None,
+            section: "Ledger".to_owned(),
+            doc: "The currency a series query reports in when it does not name one.".to_owned(),
+            process: Process::App,
+        }]
     }
 
     fn validate(&self, files: &AppFiles, staged: &Staged) -> Result<(), Vec<FieldError>> {
