@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1](https://github.com/sapphire-turtle/sapphire-ledger/compare/v0.6.0...v0.6.1) - 2026-12-17
+
+### Added
+
+- *(desktop)* rail action opens the new-transaction form on any screen ([#52](https://github.com/sapphire-turtle/sapphire-ledger/pull/52))
+
+### Fixed
+
+- *(desktop)* review round 2 — drain replies off-Ledger, no clobber, test
+- *(desktop)* review round 1 — form draws on any screen, write gate, test
+
 ## [0.6.0](https://github.com/sapphire-turtle/sapphire-ledger/compare/v0.5.1...v0.6.0) - 2026-12-06
 
 ### Added
