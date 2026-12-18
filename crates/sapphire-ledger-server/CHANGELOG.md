@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-server-v0.6.1...sapphire-ledger-server-v0.6.2) - 2026-12-18
+
+### Other
+
+- origin/main into feat/grafana-series
+- origin/main into feat/grafana-series
+
 ## [0.6.0](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-server-v0.5.1...sapphire-ledger-server-v0.6.0) - 2026-12-06
 
 ### Added

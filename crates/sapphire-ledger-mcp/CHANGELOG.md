@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-mcp-v0.5.1...sapphire-ledger-mcp-v0.5.2) - 2026-12-18
+
+### Other
+
+- origin/main into feat/grafana-series
+- origin/main into feat/grafana-series
+- *(mcp)* run_query_series, shared by the method and other callers
+
 ## [0.5.1](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-mcp-v0.5.0...sapphire-ledger-mcp-v0.5.1) - 2026-12-17
 
 ### Other
