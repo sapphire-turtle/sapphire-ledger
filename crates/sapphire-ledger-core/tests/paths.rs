@@ -260,8 +260,8 @@ fn set_base_currency_writes_the_key_the_ledger_reads() {
         "the write must emit the section: {text}"
     );
     assert!(
-        !text.contains("base_currency = \"USD\"\n\n[") || true,
-        "shape check"
+        text.contains("base_currency = \"USD\""),
+        "the write must emit the key: {text}"
     );
     // And the ledger reads it back as the currency in effect.
     assert_eq!(base_after_write(dir.path()), "USD");
