@@ -257,23 +257,8 @@ pub fn run_query_series(
             .map(|q| wire::series_query(q).map_err(wire_failure))
             .collect::<Result<_, _>>()?,
     };
-    let result = match series::query_series_from_state(state, &request, today) {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!(
-                "RQS state.budgets={:?} root={:?}",
-                state
-                    .workspace()
-                    .budgets
-                    .iter()
-                    .map(|b| &b.name)
-                    .collect::<Vec<_>>(),
-                state.root()
-            );
-            return Err(e);
-        }
-    };
-    wire::series_result(result).map_err(wire_failure)
+    wire::series_result(series::query_series_from_state(state, &request, today)?)
+        .map_err(wire_failure)
 }
 
 /// A wire-conversion failure is not the query's fault and not the ledger's

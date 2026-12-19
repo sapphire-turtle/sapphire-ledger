@@ -315,39 +315,28 @@ async fn a_range_past_the_bucket_limit_is_400() {
 /// a 400 would tell a Grafana panel the query was wrong when the ledger's
 /// records were not.
 ///
-/// The break is in the ledger, not in the request: a budget is created and
-/// then removed from under the open state, so the query asks for one that is
-/// no longer there. The request is the one `budget_rows_continue_past_today`
-/// sends and that test answers 200.
+/// The break is in the ledger, not in the request: the config is moved aside,
+/// so `load_workspace` fails on the way to answering. The request is the one
+/// `flow_by_month_is_rows` sends and that test answers 200.
+///
+/// A budget the query names but the ledger does not hold is *not* this case.
+/// That reference is unresolvable, which is the query's fault, and answers 400
+/// -- see `a_filter_that_does_not_fit_is_400`. Removing a record from under a
+/// query changes the ledger's contents; it is not a failure to read them.
 #[tokio::test]
 async fn a_server_side_failure_is_500_not_400() {
     let f = fixture();
-    let (_, path) = ops::create_budget(
-        f.dir.path(),
-        "生活費".into(),
-        "living".into(),
-        "JPY".into(),
-        "30000".parse().unwrap(),
-        vec![],
+    let config = f.dir.path().join(".sapphire-ledger").join("config.toml");
+    let saved = f.dir.path().join("config.toml.saved");
+    std::fs::rename(&config, &saved).expect("move the config aside");
+    let (status, _, body) = get(
+        &f.router,
+        &format!("measure=flow&{MAY_JUNE}&accounts=Expenses:Food"),
     )
-    .expect("create_budget");
-    f.state.lock().unwrap().reload().unwrap();
-    let (_, _, range) = around_today();
-    let query = format!("measure=budget&budget=%E7%94%9F%E6%B4%BB%E8%B2%BB&{range}");
-    let router = f.router.clone();
-
-    // The same request, before the budget goes away.
-    let (before, _, before_body) = get(&router, &query).await;
-    assert_eq!(before, StatusCode::OK, "got: {before_body}");
-
-    std::fs::remove_file(&path).expect("remove the budget file");
-    let (after, _, after_body) = get(&router, &query).await;
-    assert_eq!(
-        after,
-        StatusCode::INTERNAL_SERVER_ERROR,
-        "got: {after_body}"
-    );
-    assert!(!error_of(&after_body).is_empty());
+    .await;
+    std::fs::rename(&saved, &config).expect("put the config back");
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "got: {body}");
+    assert!(!error_of(&body).is_empty());
 }
 
 #[tokio::test]

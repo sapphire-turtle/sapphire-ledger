@@ -337,16 +337,8 @@ pub fn query_series_from_state(
     req: &SeriesRequest,
     today: Date,
 ) -> Result<SeriesResult> {
-    let before = state.workspace().budgets.len();
     state.reload()?;
-    let ws = state.workspace();
-    eprintln!(
-        "QSF before={before} after={:?} root={:?} state_root={:?}",
-        ws.budgets.iter().map(|b| &b.name).collect::<Vec<_>>(),
-        ws.root,
-        state.root()
-    );
-    compute(ws, req, today)
+    compute(state.workspace(), req, today)
 }
 
 fn compute(ws: &Workspace, req: &SeriesRequest, today: Date) -> Result<SeriesResult> {
