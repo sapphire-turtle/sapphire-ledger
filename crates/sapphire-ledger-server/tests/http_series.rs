@@ -311,6 +311,45 @@ async fn a_range_past_the_bucket_limit_is_400() {
     assert!(!error_of(&body).is_empty());
 }
 
+/// A failure that is not the query's fault is the server's, and answers 500:
+/// a 400 would tell a Grafana panel the query was wrong when the ledger's
+/// records were not.
+///
+/// The break is in the ledger, not in the request: a budget is created and
+/// then removed from under the open state, so the query asks for one that is
+/// no longer there. The request is the one `budget_rows_continue_past_today`
+/// sends and that test answers 200.
+#[tokio::test]
+async fn a_server_side_failure_is_500_not_400() {
+    let f = fixture();
+    let (_, path) = ops::create_budget(
+        f.dir.path(),
+        "生活費".into(),
+        "living".into(),
+        "JPY".into(),
+        "30000".parse().unwrap(),
+        vec![],
+    )
+    .expect("create_budget");
+    f.state.lock().unwrap().reload().unwrap();
+    let (_, _, range) = around_today();
+    let query = format!("measure=budget&budget=%E7%94%9F%E6%B4%BB%E8%B2%BB&{range}");
+    let router = f.router.clone();
+
+    // The same request, before the budget goes away.
+    let (before, _, before_body) = get(&router, &query).await;
+    assert_eq!(before, StatusCode::OK, "got: {before_body}");
+
+    std::fs::remove_file(&path).expect("remove the budget file");
+    let (after, _, after_body) = get(&router, &query).await;
+    assert_eq!(
+        after,
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "got: {after_body}"
+    );
+    assert!(!error_of(&after_body).is_empty());
+}
+
 #[tokio::test]
 async fn an_unknown_parameter_is_400() {
     let f = fixture();
