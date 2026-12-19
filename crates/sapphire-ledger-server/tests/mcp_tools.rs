@@ -8,12 +8,14 @@
 //!
 //! One test: `LEDGER_CTX`'s directories are first-writer-wins per process.
 
+use std::net::SocketAddr;
 use std::time::Duration;
 
 use sapphire_framework::backend::protocol as proto;
 use sapphire_framework::ipc::{self, ClientInfo, Endpoint};
 use sapphire_framework::mcp::ToolContext;
 use sapphire_framework::mcp::rmcp::handler::server::wrapper::Parameters;
+use sapphire_framework::server::{HttpConfig, ServerConfig};
 use sapphire_ledger_api::{
     AddAccountParams, AddBudgetParams, AddTransactionParams, EmptyParams, PostingParam,
     QueryPostingsParams, RunPanelParams,
@@ -21,6 +23,15 @@ use sapphire_ledger_api::{
 use sapphire_ledger_core::{AppKind, LEDGER_CTX};
 use sapphire_ledger_mcp::LedgerTools;
 use sapphire_ledger_server as serve;
+
+/// An address nothing is listening on, for the HTTP listener this test's server
+/// binds. `serve::build` defaults it to the app's real port (3173), which a
+/// server already running on this machine holds; the collision is only logged,
+/// so the test would pass either way and say nothing about its own server.
+fn free_port() -> SocketAddr {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.local_addr().unwrap()
+}
 
 async fn wait_until_listening(endpoint: &Endpoint) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
@@ -86,7 +97,18 @@ async fn the_tools_work_on_the_servers_workspace_over_ipc() {
 
     let endpoint = Endpoint::in_dir(LEDGER_CTX.app_name, tmp.path().join("run"));
     std::fs::create_dir_all(tmp.path().join("run")).unwrap();
-    let server = serve::build(serve::Edition::Headless).endpoint(endpoint.clone());
+    let addr = free_port();
+    let server = serve::build(serve::Edition::Headless)
+        .endpoint(endpoint.clone())
+        // `[http] listen` wins over `build`'s default address, so the server
+        // binds this port and not the ledger's real one.
+        .config(ServerConfig {
+            http: HttpConfig {
+                listen: Some(addr),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
     let task = tokio::spawn(async move { server.run().await.unwrap() });
     wait_until_listening(&endpoint).await;
 
