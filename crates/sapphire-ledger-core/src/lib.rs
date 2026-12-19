@@ -28,7 +28,10 @@ pub mod workspace;
 pub use account::{Account, AccountType, account_name_segments, describe_ref, resolve_account};
 pub use assertion::{Assertion, Balance};
 pub use budget::{AccountRef, Budget};
-pub use config::{CURRENT_SCHEMA_VERSION, CacheConfig, Config};
+pub use config::{
+    BASE_CURRENCY_KEY, BASE_CURRENCY_SECTION, BASE_CURRENCY_SETTING_KEY, CURRENT_SCHEMA_VERSION,
+    CacheConfig, Config,
+};
 pub use error::{Error, Result};
 pub use migrate::{MigrationReport, migrate_workspace};
 pub use panel::{Mark, Panel, PanelDefinition, PanelSeries, Period, Plot};
@@ -44,7 +47,7 @@ pub use workspace::{
     ACCOUNTS_DIR, ASSERTIONS_DIR, BUDGETS_DIR, PANELS_DIR, PRICES_DIR, TRANSACTIONS_DIR,
     account_name_from_relative_path, account_relative_path, assertion_relative_path,
     budget_relative_path, find_workspace_root, init_workspace, panel_relative_path,
-    price_relative_path, transaction_relative_path,
+    price_relative_path, set_base_currency, transaction_relative_path,
 };
 
 /// Process-wide application context, naming the cache and data directories
