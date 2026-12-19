@@ -38,8 +38,8 @@ use sapphire_framework::server::{
 /// creates the tables on the path, so the write lands as
 /// `[sapphire-ledger] base_currency`. `core` reads that spelling back through
 /// [`sapphire_ledger_core::Config::base_currency_setting`], and
-/// [`sapphire_ledger_core::set_base_currency`] writes the same place for the
-/// CLI and the tests.
+/// [`sapphire_ledger_core::set_base_currency`] writes the same place; it is
+/// the seam the tests drive, and a CLI command would call it the same way.
 pub const BASE_CURRENCY: &str = sapphire_ledger_core::BASE_CURRENCY_SETTING_KEY;
 use sapphire_ledger_core::{LEDGER_CTX, LedgerState};
 
@@ -146,7 +146,10 @@ impl AppSettings for LedgerSettings {
             overridable: false,
             // Live: the ledger is reloaded before every write and every
             // `validate_workspace`, so a changed base currency is picked up by
-            // the next call rather than by a restart.
+            // the next write or validation rather than by a restart. Read-only
+            // calls (`query_postings`, `query_series`) serve the snapshot
+            // already loaded, so they can still show the old currency until
+            // one of those runs.
             apply: Apply::Live,
             // No SettingDef default: the ledger's own `base_currency` is
             // always present (init writes it), so the setting never needs a

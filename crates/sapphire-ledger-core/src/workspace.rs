@@ -209,6 +209,10 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
 /// rest of the file — and the top-level `base_currency` every older ledger
 /// carries — is left exactly as it is.
 ///
+/// No CLI command calls this yet — the Settings page and the tests do. It is
+/// exported so a future `base-currency` subcommand does not have to repeat the
+/// document surgery.
+///
 /// Returns the text now on disk, so a caller can log or show it.
 pub fn set_base_currency(root: &Path, currency: &str) -> Result<String> {
     let path = root.join(WORKSPACE_DIR).join(CONFIG_FILE);
