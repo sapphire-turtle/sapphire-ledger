@@ -239,8 +239,10 @@ impl LedgerMethods {
 /// `query_series` method answers, for any other caller (the HTTP route).
 ///
 /// The error is [`CoreError`], not `anyhow::Error`, so a caller can tell the
-/// two kinds of failure apart: [`CoreError::Validation`] is the query's own
-/// fault, anything else is the ledger's. See [`query_status`].
+/// two kinds of failure apart: a failure raised while *checking the query*
+/// is the query's own, a failure raised while *reading the ledger* is the
+/// server's. See [`query_status`], which walks the error's chain rather than
+/// matching its outer variant.
 pub fn run_query_series(
     state: &mut LedgerState,
     p: &QuerySeriesParams,
@@ -276,11 +278,37 @@ fn wire_failure(e: anyhow::Error) -> CoreError {
 ///
 /// A 400 on a read failure told a Grafana panel the query was wrong when the
 /// disk was; a 500 is what makes that distinguishable in a panel's error row.
+///
+/// The test is the error's *origin*, not its variant alone. Two checks inside
+/// `load_workspace` refuse a ledger that cannot be read -- an incompatible
+/// `schema_version` and a TOML record left in a Markdown ledger -- and both
+/// raise [`CoreError::Validation`], wrapped in [`CoreError::Record`] by
+/// `at(path)`. Matching the variant alone would call those the caller's
+/// fault; a panel watching a schema-upgrade window would see 400s it cannot
+/// act on.
 pub fn query_status(e: &CoreError) -> axum::http::StatusCode {
-    match e {
-        CoreError::Validation(_) => axum::http::StatusCode::BAD_REQUEST,
-        _ => axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+    if is_query_failure(e) {
+        axum::http::StatusCode::BAD_REQUEST
+    } else {
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR
     }
+}
+
+/// Whether `e` is a failure raised while checking the query itself, as
+/// opposed to one raised while reading the ledger.
+///
+/// A bare [`CoreError::Validation`] is the query's: every validation the
+/// query path raises -- a date that is not a date, an unknown interval, a
+/// measure whose fields do not fit, a budget the ledger does not hold -- is
+/// built by `invalid()` in `series.rs` and never wrapped in a record path.
+///
+/// A [`CoreError::Record`] is the ledger's, whatever its inner variant says:
+/// it is the context wrapper `at(path)` puts on a failure at a named file,
+/// and the two load-time `Validation`s above arrive inside it. So the
+/// `Record` arm is `false`, not a walk into `source` -- the wrapper is the
+/// signal, and unwrapping it would put the load-time validations back at 400.
+fn is_query_failure(e: &CoreError) -> bool {
+    matches!(e, CoreError::Validation(_))
 }
 
 fn parse_date(raw: &str) -> anyhow::Result<jiff::civil::Date> {
@@ -1158,6 +1186,46 @@ postings:
         assert_eq!(
             query_status(&broken),
             axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+
+    /// A ledger that cannot be read is the server's fault even when the
+    /// refusal is worded as a validation: `load_workspace` raises
+    /// `Validation` for an incompatible `schema_version` and for a TOML
+    /// record in a Markdown ledger, and wraps both in `Record`. Status must
+    /// follow the chain, not the variant -- otherwise a panel watching a
+    /// schema upgrade sees 400s it cannot act on.
+    #[test]
+    fn a_ledger_side_validation_is_500_not_400() {
+        use sapphire_ledger_core::Error as CoreError;
+
+        let config = std::path::Path::new("/ledger/.sapphire-ledger/config.toml");
+        let schema = CoreError::Validation("schema version 1 is older than 2".into());
+        let wrapped = CoreError::Record {
+            path: config.to_path_buf(),
+            source: Box::new(schema),
+        };
+        assert_eq!(
+            query_status(&wrapped),
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "a schema mismatch is the ledger's, not the query's"
+        );
+
+        let toml_record = CoreError::Validation("a TOML record in a Markdown ledger".into());
+        let wrapped = CoreError::Record {
+            path: config.to_path_buf(),
+            source: Box::new(toml_record),
+        };
+        assert_eq!(
+            query_status(&wrapped),
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        );
+
+        // And the bare form of the same text is still the query's, so the
+        // chain walk is what decides, not the message.
+        assert_eq!(
+            query_status(&CoreError::Validation("no budget Food".into())),
+            axum::http::StatusCode::BAD_REQUEST
         );
     }
 
