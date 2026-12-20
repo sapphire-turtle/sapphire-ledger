@@ -241,8 +241,9 @@ impl LedgerMethods {
 /// The error is [`CoreError`], not `anyhow::Error`, so a caller can tell the
 /// two kinds of failure apart: a failure raised while *checking the query*
 /// is the query's own, a failure raised while *reading the ledger* is the
-/// server's. See [`query_status`], which walks the error's chain rather than
-/// matching its outer variant.
+/// server's. See [`query_status`], which tells them apart by the error's
+/// origin: a bare [`CoreError::Validation`] is the query's, a
+/// [`CoreError::Record`] is the ledger's.
 pub fn run_query_series(
     state: &mut LedgerState,
     p: &QuerySeriesParams,
