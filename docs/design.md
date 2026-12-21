@@ -514,6 +514,7 @@ matches Beancount and hledger conventions.
 
 ```toml
 schema_version = 2
+base_currency = "JPY"     # legacy top-level spelling, written by init too
 
 [sapphire-ledger]
 base_currency = "JPY"     # used for FX-converted reporting (planned)
@@ -535,10 +536,14 @@ value is treated as absent rather than as a currency. `init` writes both
 spellings with the same value: the top-level one because a build from before
 the key was declared requires it and would otherwise fail to load the ledger,
 the table's because that is the key the Settings page edits. Reading still
-prefers the table's, so the two cannot disagree about what is in effect, and a
-later write converges the file on the declared key. On disk it reads:
+prefers the table's, so the two cannot disagree about what is in effect. Every
+write emits both, so the top-level copy never goes stale into a wrong currency;
+dropping it is a separate change, for once every build reads the table's. On
+disk a fresh ledger reads:
 
 ```toml
+base_currency = "JPY"
+
 [sapphire-ledger]
 base_currency = "JPY"
 ```

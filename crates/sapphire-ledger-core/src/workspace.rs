@@ -187,7 +187,7 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
         cache: CacheConfig::default(),
     };
     let toml::Value::Table(ours) = toml::Value::try_from(config.to_table())? else {
-        unreachable!("a struct serializes to a table");
+        unreachable!("a table serializes to a table");
     };
     document.extend(ours);
     fs::write(&config_path, toml::to_string_pretty(&document)?)

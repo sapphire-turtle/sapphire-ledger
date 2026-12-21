@@ -33,14 +33,15 @@ pub const BASE_CURRENCY_SETTING_KEY: &str = "sapphire-ledger.base_currency";
 /// is where the two meet — the table's spelling wins when both are present,
 /// because that is the one a person edited last.
 ///
-/// A write emits one spelling only ([`Config::to_table`]), the table's, so a
-/// ledger converges on the declared key instead of carrying both.
+/// A write emits both spellings with the same value ([`Config::to_table`]), so
+/// a ledger stays readable by a build from before the key was declared; the
+/// top-level copy is dropped for good once every build reads the table's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Config {
     pub schema_version: u32,
     /// The top-level spelling, the one every ledger written before this key was
-    /// declared has. Defaulted, because a write drops it in favour of the
-    /// table's, so a converged ledger has no top-level key to fill.
+    /// declared has. Defaulted, so a hand-edited file that omits it still
+    /// loads; a write emits it alongside the table's, never instead of it.
     #[serde(default = "default_base_currency")]
     pub base_currency: String,
     /// The same key under its own table, as the Settings page writes it.
@@ -117,9 +118,9 @@ impl Config {
     /// build at all; the table's is the key the Settings page writes. Writing
     /// both at init keeps a new ledger readable by an old build, and reading
     /// still prefers the table's, so the two cannot disagree about what is in
-    /// effect. A later write through [`Config::to_table`] converges the file on
-    /// the table's spelling, because by then the ledger has been opened by a
-    /// build that understands it.
+    /// effect. Every write emits both, so the top-level copy never goes stale
+    /// into a wrong currency; removing it is a separate change, for once every
+    /// build reads the table's.
     pub fn to_table(&self) -> toml::Table {
         let written = self
             .base_currency_setting
