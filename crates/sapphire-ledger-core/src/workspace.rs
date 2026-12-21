@@ -176,9 +176,10 @@ pub fn init_workspace(target: &Path, base_currency: &str) -> Result<()> {
         fs::create_dir_all(dir).map_err(|e| at(dir)(e.into()))?;
     }
 
-    // Written in the table spelling, the one the server declares and the
-    // Settings page writes, so a new ledger has no top-level `base_currency`
-    // left to disagree with it.
+    // Written in both spellings, with the same value: the table's is the key
+    // the server declares and the Settings page writes, the top-level one is
+    // what a build from before that key was declared requires. Reading prefers
+    // the table's, so the two cannot disagree about what is in effect.
     let config = Config {
         schema_version: CURRENT_SCHEMA_VERSION,
         base_currency: base_currency.to_string(),

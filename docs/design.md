@@ -531,10 +531,12 @@ server declares ([`BASE_CURRENCY`](../crates/sapphire-ledger-server/src/lib.rs))
 and the one the Settings page shows and edits. Every ledger written before
 that key was declared has it at the top level instead, and both are read: the
 table's spelling wins, the top-level one is the fallback, and a blank table
-value is treated as absent rather than as a currency. A write emits one
-spelling only — the table's — so a ledger converges on the declared key
-instead of carrying two copies that can disagree. `init` writes the table
-spelling from the first release that has it. On disk it reads:
+value is treated as absent rather than as a currency. `init` writes both
+spellings with the same value: the top-level one because a build from before
+the key was declared requires it and would otherwise fail to load the ledger,
+the table's because that is the key the Settings page edits. Reading still
+prefers the table's, so the two cannot disagree about what is in effect, and a
+later write converges the file on the declared key. On disk it reads:
 
 ```toml
 [sapphire-ledger]
