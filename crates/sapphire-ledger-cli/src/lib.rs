@@ -23,7 +23,7 @@ use sapphire_ledger_core::{AppKind, LEDGER_CTX};
 use crate::cli::{Command, FrameworkCommand, GlobalArgs};
 use sapphire_ledger_server as serve;
 
-pub use sapphire_ledger_server::Edition;
+pub use sapphire_ledger_server::{Edition, build};
 
 /// Run one command as `edition`, exiting the process with its code when a framework verb
 /// fails with one.

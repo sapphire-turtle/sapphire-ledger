@@ -97,8 +97,15 @@ pub fn build_oneshot(edition: Edition) -> AppServer {
 pub fn build(edition: Edition) -> AppServer {
     let server = build_oneshot(edition).http_listen(default_http_addr());
     let ledger = Arc::new(CurrentLedger::new(Arc::clone(server.host())));
+    let mcp_ledger = Arc::clone(&ledger);
+    let http_ledger = Arc::clone(&ledger);
     server
-        .extend(move |router| sapphire_ledger_mcp::register(router, Arc::new(move || ledger.get())))
+        .extend(move |router| {
+            sapphire_ledger_mcp::register(router, Arc::new(move || mcp_ledger.get()))
+        })
+        .http(sapphire_ledger_mcp::http::routes(Arc::new(move || {
+            http_ledger.get()
+        })))
 }
 
 fn default_http_addr() -> SocketAddr {

@@ -21,6 +21,8 @@ tokio = { workspace = true, features = ["rt"] }
 serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
+axum = "0.8"
+serde_html_form = "0.2"
 jiff.workspace = true
 rust_decimal.workspace = true
 anyhow.workspace = true

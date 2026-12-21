@@ -6417,6 +6417,7 @@ dependencies = [
  "sapphire-framework-backend",
  "sapphire-framework-gui",
  "sapphire-framework-ipc",
+ "sapphire-framework-keys",
  "sapphire-framework-mcp",
  "sapphire-framework-server",
  "sapphire-framework-workspace",
@@ -6769,6 +6770,7 @@ dependencies = [
  "sapphire-ledger-server",
  "serde_json",
  "tokio",
+ "toml",
 ]
 
 [[package]]
@@ -6824,6 +6826,7 @@ name = "sapphire-ledger-mcp"
 version = "0.5.1"
 dependencies = [
  "anyhow",
+ "axum",
  "jiff",
  "rmcp",
  "rust_decimal",
@@ -6832,6 +6835,7 @@ dependencies = [
  "sapphire-ledger-core",
  "schemars",
  "serde",
+ "serde_html_form",
  "serde_json",
  "tempfile",
  "tokio",
@@ -6843,8 +6847,12 @@ name = "sapphire-ledger-server"
 version = "0.6.1"
 dependencies = [
  "anyhow",
+ "async-trait",
+ "axum",
+ "jiff",
  "sapphire-framework",
  "sapphire-ledger-api",
+ "sapphire-ledger-cli",
  "sapphire-ledger-core",
  "sapphire-ledger-mcp",
  "serde",
@@ -6852,6 +6860,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "toml",
+ "tower",
  "tracing",
 ]
 
@@ -7048,6 +7057,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_html_form"
+version = "0.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b2f2d7ff8a2140333718bb329f5c40fc5f0865b84c426183ce14c97d2ab8154f"
+dependencies = [
+ "form_urlencoded",
+ "indexmap",
+ "itoa",
+ "ryu",
+ "serde_core",
 ]
 
 [[package]]
