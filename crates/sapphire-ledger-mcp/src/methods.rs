@@ -21,7 +21,7 @@ use sapphire_ledger_api::{
     GetTransactionParams, PostingHit, PostingParam, QueryPostingsParams, QueryPricesParams,
     QuerySeriesParams, RunPanelParams, UpdateAccountParams, UpdateBudgetParams, UpdatePanelParams,
 };
-use sapphire_ledger_core::{LedgerState, ops, panel, series};
+use sapphire_ledger_core::{Error as CoreError, LedgerState, ops, panel, series};
 use serde::de::DeserializeOwned;
 
 use crate::wire;
@@ -237,23 +237,79 @@ impl LedgerMethods {
 
 /// Run a series query given on the wire against `ws`, as of `today`: what the
 /// `query_series` method answers, for any other caller (the HTTP route).
+///
+/// The error is [`CoreError`], not `anyhow::Error`, so a caller can tell the
+/// two kinds of failure apart: a failure raised while *checking the query*
+/// is the query's own, a failure raised while *reading the ledger* is the
+/// server's. See [`query_status`], which tells them apart by the error's
+/// origin: a bare [`CoreError::Validation`] is the query's, a
+/// [`CoreError::Record`] is the ledger's.
 pub fn run_query_series(
-    ws: &sapphire_ledger_core::Workspace,
+    state: &mut LedgerState,
     p: &QuerySeriesParams,
     today: jiff::civil::Date,
-) -> anyhow::Result<api::SeriesResult> {
+) -> Result<api::SeriesResult, CoreError> {
     let request = series::SeriesRequest {
-        from: parse_date(&p.from)?,
-        to: parse_date(&p.to)?,
-        interval: wire::convert(&p.interval)?,
+        from: parse_date(&p.from).map_err(wire_failure)?,
+        to: parse_date(&p.to).map_err(wire_failure)?,
+        interval: wire::convert(&p.interval).map_err(wire_failure)?,
         currency: p.currency.clone(),
         series: p
             .series
             .iter()
-            .map(wire::series_query)
-            .collect::<anyhow::Result<_>>()?,
+            .map(|q| wire::series_query(q).map_err(wire_failure))
+            .collect::<Result<_, _>>()?,
     };
-    wire::series_result(series::query_series(ws, &request, today)?)
+    wire::series_result(series::query_series_from_state(state, &request, today)?)
+        .map_err(wire_failure)
+}
+
+/// A wire-conversion failure is not the query's fault and not the ledger's
+/// records' either: the two types disagree, which is a bug in this crate.
+/// It is reported as a validation refusal rather than passed through, so a
+/// caller that maps [`CoreError`] to a status cannot mistake it for a disk
+/// failure.
+fn wire_failure(e: anyhow::Error) -> CoreError {
+    e.downcast::<CoreError>()
+        .unwrap_or_else(|e| CoreError::Validation(format!("{e:#}")))
+}
+
+/// The HTTP status a series query's failure deserves: 400 for a query the
+/// caller got wrong, 500 for a failure that is the server's own.
+///
+/// A 400 on a read failure told a Grafana panel the query was wrong when the
+/// disk was; a 500 is what makes that distinguishable in a panel's error row.
+///
+/// The test is the error's *origin*, not its variant alone. Two checks inside
+/// `load_workspace` refuse a ledger that cannot be read -- an incompatible
+/// `schema_version` and a TOML record left in a Markdown ledger -- and both
+/// raise [`CoreError::Validation`], wrapped in [`CoreError::Record`] by
+/// `at(path)`. Matching the variant alone would call those the caller's
+/// fault; a panel watching a schema-upgrade window would see 400s it cannot
+/// act on.
+pub fn query_status(e: &CoreError) -> axum::http::StatusCode {
+    if is_query_failure(e) {
+        axum::http::StatusCode::BAD_REQUEST
+    } else {
+        axum::http::StatusCode::INTERNAL_SERVER_ERROR
+    }
+}
+
+/// Whether `e` is a failure raised while checking the query itself, as
+/// opposed to one raised while reading the ledger.
+///
+/// A bare [`CoreError::Validation`] is the query's: every validation the
+/// query path raises -- a date that is not a date, an unknown interval, a
+/// measure whose fields do not fit, a budget the ledger does not hold -- is
+/// built by `invalid()` in `series.rs` and never wrapped in a record path.
+///
+/// A [`CoreError::Record`] is the ledger's, whatever its inner variant says:
+/// it is the context wrapper `at(path)` puts on a failure at a named file,
+/// and the two load-time `Validation`s above arrive inside it. So the
+/// `Record` arm is `false`, not a walk into `source` -- the wrapper is the
+/// signal, and unwrapping it would put the load-time validations back at 400.
+fn is_query_failure(e: &CoreError) -> bool {
+    matches!(e, CoreError::Validation(_))
 }
 
 fn parse_date(raw: &str) -> anyhow::Result<jiff::civil::Date> {
@@ -838,9 +894,9 @@ impl LedgerMethods {
 
     fn query_series(&self, p: QuerySeriesParams) -> Result<String, String> {
         (|| -> anyhow::Result<String> {
-            let guard = self.lock_state();
+            let mut guard = self.lock_state();
             let today = jiff::ZonedDateTime::now().date();
-            let result = run_query_series(guard.workspace(), &p, today)?;
+            let result = run_query_series(&mut guard, &p, today)?;
             Ok(serde_json::to_string_pretty(&result)?)
         })()
         .map_err(render_error)
@@ -1097,10 +1153,81 @@ postings:
             series: vec![q],
         };
         let today = jiff::civil::date(2026, 6, 1);
-        let result = run_query_series(server.lock_state().workspace(), &p, today).unwrap();
+        let result = run_query_series(&mut server.lock_state(), &p, today).unwrap();
         assert_eq!(result.buckets, vec![jiff::civil::date(2026, 5, 1)]);
         assert_eq!(result.series[0].label, "Flow");
         assert_eq!(result.series[0].values, vec![Some("1200".to_string())]);
+    }
+
+    /// A query the caller got wrong is a 400; a failure that is the ledger's
+    /// own is a 500. The two must not collapse into one status, or a panel
+    /// cannot tell a bad query from a broken ledger.
+    #[test]
+    fn a_query_failure_is_400_or_500_by_who_is_at_fault() {
+        use sapphire_ledger_core::Error as CoreError;
+
+        let bad_query = run_query_series(
+            &mut test_server().1.lock_state(),
+            &QuerySeriesParams {
+                from: "not-a-date".into(),
+                to: "2026-05-31".into(),
+                interval: api::Interval::Month,
+                currency: None,
+                series: vec![],
+            },
+            jiff::civil::date(2026, 6, 1),
+        )
+        .expect_err("a date that is not a date");
+        assert_eq!(
+            query_status(&bad_query),
+            axum::http::StatusCode::BAD_REQUEST
+        );
+
+        let broken = CoreError::Io(std::io::Error::other("the disk went away"));
+        assert_eq!(
+            query_status(&broken),
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        );
+    }
+
+    /// A ledger that cannot be read is the server's fault even when the
+    /// refusal is worded as a validation: `load_workspace` raises
+    /// `Validation` for an incompatible `schema_version` and for a TOML
+    /// record in a Markdown ledger, and wraps both in `Record`. Status must
+    /// follow the chain, not the variant -- otherwise a panel watching a
+    /// schema upgrade sees 400s it cannot act on.
+    #[test]
+    fn a_ledger_side_validation_is_500_not_400() {
+        use sapphire_ledger_core::Error as CoreError;
+
+        let config = std::path::Path::new("/ledger/.sapphire-ledger/config.toml");
+        let schema = CoreError::Validation("schema version 1 is older than 2".into());
+        let wrapped = CoreError::Record {
+            path: config.to_path_buf(),
+            source: Box::new(schema),
+        };
+        assert_eq!(
+            query_status(&wrapped),
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "a schema mismatch is the ledger's, not the query's"
+        );
+
+        let toml_record = CoreError::Validation("a TOML record in a Markdown ledger".into());
+        let wrapped = CoreError::Record {
+            path: config.to_path_buf(),
+            source: Box::new(toml_record),
+        };
+        assert_eq!(
+            query_status(&wrapped),
+            axum::http::StatusCode::INTERNAL_SERVER_ERROR
+        );
+
+        // And the bare form of the same text is still the query's, so the
+        // chain walk is what decides, not the message.
+        assert_eq!(
+            query_status(&CoreError::Validation("no budget Food".into())),
+            axum::http::StatusCode::BAD_REQUEST
+        );
     }
 
     fn add_account(server: &LedgerMethods, name: &str, ty: &str) -> String {

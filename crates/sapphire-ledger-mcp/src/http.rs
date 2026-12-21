@@ -18,7 +18,7 @@ use sapphire_ledger_api::{
     SeriesQuery,
 };
 
-use crate::methods::{StateSource, run_query_series};
+use crate::methods::{StateSource, query_status, run_query_series};
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -97,6 +97,17 @@ fn error(status: StatusCode, message: String) -> Response {
     (status, Json(json!({ "error": message }))).into_response()
 }
 
+/// 503 for a source that has no ledger to hand over, 500 for one that failed
+/// on the way: the request was fine either way, but only the first is a
+/// service that is not up yet.
+fn source_status(e: &std::io::Error) -> StatusCode {
+    if e.to_string().contains("no workspace selected") {
+        StatusCode::SERVICE_UNAVAILABLE
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
+}
+
 async fn series(State(source): State<StateSource>, RawQuery(query): RawQuery) -> Response {
     let params = match parse_query(query.as_deref().unwrap_or_default()) {
         Ok(params) => params,
@@ -104,13 +115,13 @@ async fn series(State(source): State<StateSource>, RawQuery(query): RawQuery) ->
     };
     let state = match source() {
         Ok(state) => state,
-        Err(e) => return error(StatusCode::SERVICE_UNAVAILABLE, e.to_string()),
+        Err(e) => return error(source_status(&e), e.to_string()),
     };
-    let guard = state.lock().unwrap_or_else(|e| e.into_inner());
+    let mut guard = state.lock().unwrap_or_else(|e| e.into_inner());
     let today = jiff::ZonedDateTime::now().date();
-    match run_query_series(guard.workspace(), &params.into(), today) {
+    match run_query_series(&mut guard, &params.into(), today) {
         Ok(result) => Json(rows(&result)).into_response(),
-        Err(e) => error(StatusCode::BAD_REQUEST, format!("{e:#}")),
+        Err(e) => error(query_status(&e), format!("{e:#}")),
     }
 }
 

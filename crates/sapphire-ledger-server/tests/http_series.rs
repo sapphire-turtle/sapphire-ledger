@@ -311,6 +311,34 @@ async fn a_range_past_the_bucket_limit_is_400() {
     assert!(!error_of(&body).is_empty());
 }
 
+/// A failure that is not the query's fault is the server's, and answers 500:
+/// a 400 would tell a Grafana panel the query was wrong when the ledger's
+/// records were not.
+///
+/// The break is in the ledger, not in the request: the config is moved aside,
+/// so `load_workspace` fails on the way to answering. The request is the one
+/// `flow_by_month_is_rows` sends and that test answers 200.
+///
+/// A budget the query names but the ledger does not hold is *not* this case.
+/// That reference is unresolvable, which is the query's fault, and answers 400
+/// -- see `a_filter_that_does_not_fit_is_400`. Removing a record from under a
+/// query changes the ledger's contents; it is not a failure to read them.
+#[tokio::test]
+async fn a_server_side_failure_is_500_not_400() {
+    let f = fixture();
+    let config = f.dir.path().join(".sapphire-ledger").join("config.toml");
+    let saved = f.dir.path().join("config.toml.saved");
+    std::fs::rename(&config, &saved).expect("move the config aside");
+    let (status, _, body) = get(
+        &f.router,
+        &format!("measure=flow&{MAY_JUNE}&accounts=Expenses:Food"),
+    )
+    .await;
+    std::fs::rename(&saved, &config).expect("put the config back");
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR, "got: {body}");
+    assert!(!error_of(&body).is_empty());
+}
+
 #[tokio::test]
 async fn an_unknown_parameter_is_400() {
     let f = fixture();
