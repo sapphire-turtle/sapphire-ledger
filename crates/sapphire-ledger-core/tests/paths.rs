@@ -100,6 +100,35 @@ fn init_creates_expected_layout() {
     assert!(workspace.assertions.is_empty());
 }
 
+/// A ledger a new build inits must still open in an old one. An old build's
+/// `Config` requires a top-level `base_currency`, so a marker carrying only the
+/// `[sapphire-ledger]` spelling fails to load there — and on a sync peer that
+/// still runs the old build, that is a load error, not a quiet fallback.
+#[test]
+fn init_writes_both_base_currency_spellings() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path();
+    init_workspace(root, "JPY").unwrap();
+
+    let raw = fs::read_to_string(root.join(".sapphire-ledger/config.toml")).unwrap();
+    let parsed: toml::Table = raw.parse().expect("the marker must parse");
+    assert_eq!(
+        parsed.get("base_currency").and_then(|v| v.as_str()),
+        Some("JPY"),
+        "an old build requires the top-level spelling: {raw}"
+    );
+    let section = parsed
+        .get("sapphire-ledger")
+        .and_then(|v| v.as_table())
+        .expect("the declared spelling must be written");
+    assert_eq!(
+        section.get("base_currency").and_then(|v| v.as_str()),
+        Some("JPY"),
+        "the key the Settings page writes must be there too: {raw}"
+    );
+    assert_eq!(base_after_write(root), "JPY");
+}
+
 #[test]
 fn init_refuses_existing_workspace() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -254,7 +283,7 @@ fn set_base_currency_writes_the_key_the_ledger_reads() {
 
     let text = sapphire_ledger_core::set_base_currency(dir.path(), "USD").expect("set");
 
-    // The file holds the table spelling, not the top-level one.
+    // The file holds the table spelling, the key the Settings page writes.
     assert!(
         text.contains("[sapphire-ledger]"),
         "the write must emit the section: {text}"
@@ -267,9 +296,13 @@ fn set_base_currency_writes_the_key_the_ledger_reads() {
     assert_eq!(base_after_write(dir.path()), "USD");
     let raw = std::fs::read_to_string(dir.path().join(".sapphire-ledger/config.toml")).unwrap();
     let parsed: toml::Table = raw.parse().expect("the file must still parse");
+    // The top-level spelling is left exactly as init wrote it. It stays "JPY"
+    // on purpose: set_base_currency does no document surgery beyond the
+    // section, and the table's spelling is the one in effect, so the stale
+    // top-level copy cannot be what a query is reported in.
     assert_eq!(
-        parsed.get("base_currency"),
-        None,
+        parsed.get("base_currency").and_then(|v| v.as_str()),
+        Some("JPY"),
         "the top-level spelling must not be rewritten: {raw}"
     );
 }

@@ -111,9 +111,15 @@ impl Config {
 
     /// The config as one table, for writing back.
     ///
-    /// Emits the declared spelling and drops the top-level one, so a write
-    /// converges a ledger on the key the Settings page shows rather than
-    /// leaving two copies to disagree.
+    /// Emits both spellings, with the same value. The top-level one is what
+    /// every build before this key was declared reads, and it is a required
+    /// field there, so a ledger written without it cannot be opened by an old
+    /// build at all; the table's is the key the Settings page writes. Writing
+    /// both at init keeps a new ledger readable by an old build, and reading
+    /// still prefers the table's, so the two cannot disagree about what is in
+    /// effect. A later write through [`Config::to_table`] converges the file on
+    /// the table's spelling, because by then the ledger has been opened by a
+    /// build that understands it.
     pub fn to_table(&self) -> toml::Table {
         let written = self
             .base_currency_setting
@@ -131,9 +137,10 @@ impl Config {
             "schema_version".into(),
             toml::Value::Integer(self.schema_version as i64),
         );
-        // Only the section is inserted: the top-level spelling this struct
-        // also carries is never written back, so a write converges the file
-        // on the one key the Settings page shows.
+        table.insert(
+            BASE_CURRENCY_KEY.into(),
+            toml::Value::String(written.to_owned()),
+        );
         table.insert(BASE_CURRENCY_SECTION.into(), toml::Value::Table(section));
         if self.cache != CacheConfig::default() {
             table.insert(
@@ -209,13 +216,16 @@ mod tests {
             .map(str::to_owned)
     }
 
+    /// A write emits both spellings, with the same value: the top-level one so
+    /// an old build — which requires it — can still open the ledger, the table's
+    /// because that is the key the Settings page shows.
     #[test]
-    fn a_write_emits_one_spelling_and_drops_the_other() {
+    fn a_write_emits_both_spellings_with_the_same_value() {
         let table = config("JPY", Some("USD")).to_table();
         assert_eq!(
-            table.get("base_currency"),
-            None,
-            "the top-level spelling must not be written too: {table:?}"
+            table.get("base_currency").and_then(|v| v.as_str()),
+            Some("USD"),
+            "an old build reads the top-level spelling and requires it: {table:?}"
         );
         assert_eq!(
             written(&table).as_deref(),
