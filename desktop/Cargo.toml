@@ -33,8 +33,9 @@ sapphire-ledger-cli = { path = "../crates/sapphire-ledger-cli", version = "0.6.1
 # versions it renders with.
 sapphire-framework = { workspace = true, features = ["eframe", "ipc", "server"] }
 # The window's icon and app-menu entry (`LauncherSpec`'s icon), and whether this runs in a
-# package; the framework's version of it.
-corundum-framework-platform = "0.13.0"
+# package; the framework's version of it. Held at the workspace pin — see the note in the
+# root Cargo.toml.
+corundum-framework-platform.workspace = true
 # The ledger's methods, their parameters and the records they answer with.
 # Nothing of the files: the window reads nothing from disk.
 sapphire-ledger-api = { path = "../crates/sapphire-ledger-api", version = "4.0.1" }
@@ -57,8 +58,8 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "time"] }
 
 [build-dependencies]
-# The app icon in the Windows executable (`build.rs`).
-corundum-framework-build = "0.13.0"
+# The app icon in the Windows executable (`build.rs`). Held at the workspace pin.
+corundum-framework-build.workspace = true
 
 # The package (sapphire-turtle/.github's release-packager.yml, corundum-framework#103): the
 # window's binary, built with the `package` feature; the release workflow adds the Windows
