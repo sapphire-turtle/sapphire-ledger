@@ -537,8 +537,11 @@ spellings with the same value: the top-level one because a build from before
 the key was declared requires it and would otherwise fail to load the ledger,
 the table's because that is the key the Settings page edits. Reading still
 prefers the table's, so the two cannot disagree about what is in effect. Every
-write emits both, so the top-level copy never goes stale into a wrong currency;
-dropping it is a separate change, for once every build reads the table's. On
+write through `Config::to_table` emits both, so the top-level copy never goes
+stale into a wrong currency; `set_base_currency` edits the section only and
+leaves the top-level copy at the currency init wrote — stale, but never in
+effect. Dropping the top-level key is a separate change, for once every build
+reads the table's. On
 disk a fresh ledger reads:
 
 ```toml

@@ -118,9 +118,13 @@ impl Config {
     /// build at all; the table's is the key the Settings page writes. Writing
     /// both at init keeps a new ledger readable by an old build, and reading
     /// still prefers the table's, so the two cannot disagree about what is in
-    /// effect. Every write emits both, so the top-level copy never goes stale
-    /// into a wrong currency; removing it is a separate change, for once every
-    /// build reads the table's.
+    /// effect. Every write through this function emits both, so the top-level
+    /// copy never goes stale into a wrong currency; removing it is a separate
+    /// change, for once every build reads the table's.
+    ///
+    /// [`Config::set_base_currency`] is the exception: it edits the section
+    /// only, leaving the top-level copy at the currency init wrote. That copy
+    /// is then stale, but never in effect, since reads prefer the table's.
     pub fn to_table(&self) -> toml::Table {
         let written = self
             .base_currency_setting
