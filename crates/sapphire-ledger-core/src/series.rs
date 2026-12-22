@@ -322,6 +322,26 @@ fn running(values: &mut [Decimal], start: Decimal) {
 }
 
 pub fn query_series(ws: &Workspace, req: &SeriesRequest, today: Date) -> Result<SeriesResult> {
+    compute(ws, req, today)
+}
+
+/// [`query_series`], over a whole ledger state rather than a workspace.
+///
+/// The difference is not the arithmetic — it is what happens when the records
+/// cannot be read. A caller holding a [`crate::LedgerState`] can reload it,
+/// and a reload that fails is the ledger's failure, not the query's; taking a
+/// `&Workspace` forced such a caller to unwrap the state first and lose that
+/// distinction.
+pub fn query_series_from_state(
+    state: &mut crate::state::LedgerState,
+    req: &SeriesRequest,
+    today: Date,
+) -> Result<SeriesResult> {
+    state.reload()?;
+    compute(state.workspace(), req, today)
+}
+
+fn compute(ws: &Workspace, req: &SeriesRequest, today: Date) -> Result<SeriesResult> {
     if req.series.is_empty() {
         return Err(invalid("a query needs at least one series"));
     }
