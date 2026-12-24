@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-core-v0.4.3...sapphire-ledger-core-v0.5.0) - 2026-12-24
+
+### Added
+
+- *(server)* base_currency in AppSettings, editable from the Settings page ([#60](https://github.com/sapphire-turtle/sapphire-ledger/pull/60))
+
+### Fixed
+
+- *(ledger)* init writes both base_currency spellings
+- *(ledger)* a failed query reports the query's fault, not the ledger's
+- *(ledger)* a real shape assertion, and honest Live/default docs
+- *(config)* the ledger reads the key its Settings page declares
+- *(config)* the table key is bare base_currency, not the dotted name
+- *(core)* emit the section as a table, not a dotted literal key (review of #107)
+
+### Other
+
+- origin/main into #122
+- *(ledger)* qualify 'every write' — set_base_currency writes the section only
+- *(ledger)* the two base_currency spellings, in every place that still says one
+- *(ledger)* the two base_currency spellings, as init now writes them
+- *(ledger)* the 500 case breaks the read, not the query's reference
+- origin/main; resolve the workspace re-export list against main's new dir constants
+- cargo fmt on account_refs
+- *(server)* the Settings key is the key the config reads; hand-written form parses
+
 ## [0.4.3](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-core-v0.4.2...sapphire-ledger-core-v0.4.3) - 2026-12-17
 
 ### Fixed
