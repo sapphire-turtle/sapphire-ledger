@@ -513,7 +513,10 @@ matches Beancount and hledger conventions.
 ### Workspace config ([`config.rs`](../crates/sapphire-ledger-core/src/config.rs))
 
 ```toml
-schema_version = 1
+schema_version = 2
+base_currency = "JPY"     # legacy top-level spelling, written by init too
+
+[sapphire-ledger]
 base_currency = "JPY"     # used for FX-converted reporting (planned)
 
 [cache]
@@ -523,6 +526,30 @@ scan_interval = 60         # reserved for a future mtime-rescan consumer; unread
 `base_currency` will drive net-worth / FX-converted views once price
 *conversion* is built on top of the price log (see [Price
 log](#price-log-pricesrs)). Without it, only per-currency views are possible.
+
+**Two spellings, one key.** `base_currency` inside `[sapphire-ledger]` is the key the
+server declares ([`BASE_CURRENCY`](../crates/sapphire-ledger-server/src/lib.rs))
+and the one the Settings page shows and edits. Every ledger written before
+that key was declared has it at the top level instead, and both are read: the
+table's spelling wins, the top-level one is the fallback, and a blank table
+value is treated as absent rather than as a currency. `init` writes both
+spellings with the same value: the top-level one because a build from before
+the key was declared requires it and would otherwise fail to load the ledger,
+the table's because that is the key the Settings page edits. Reading still
+prefers the table's, so the two cannot disagree about what is in effect. Every
+write through `Config::to_table` emits both, so the top-level copy never goes
+stale into a wrong currency; `set_base_currency` edits the section only and
+leaves the top-level copy at the currency init wrote — stale, but never in
+effect. Dropping the top-level key is a separate change, for once every build
+reads the table's. On
+disk a fresh ledger reads:
+
+```toml
+base_currency = "JPY"
+
+[sapphire-ledger]
+base_currency = "JPY"
+```
 
 ## Validation pipeline
 

@@ -353,7 +353,7 @@ fn compute(ws: &Workspace, req: &SeriesRequest, today: Date) -> Result<SeriesRes
         .as_deref()
         .map(str::trim)
         .filter(|c| !c.is_empty())
-        .unwrap_or(&ws.config.base_currency)
+        .unwrap_or_else(|| ws.config.base_currency())
         .to_owned();
     let starts = buckets(req.from, req.to, req.interval)?;
     let ends = bucket_ends(&starts, req.to);
