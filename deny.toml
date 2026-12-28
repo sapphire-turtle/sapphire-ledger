@@ -21,12 +21,16 @@ yanked = "warn"
 # An ignore whose crate never reaches the report is allowed to sit unused.
 #
 # `unmaintained` defaults to the "workspace" scope: it only fails an advisory
-# that applies to a direct dependency of a workspace member. The 5 ignores below
-# name *unmaintained* advisories on crates that arrive transitively, so they
-# never error and never register a hit; at the default `"warn"` each is then
+# that applies to a direct dependency of a workspace member. The five
+# unmaintained ignores below name crates that arrive transitively, so they never
+# error and never register a hit; at the default `"warn"` each is then
 # reported `advisory-not-detected`. Those are warnings, and the exit code comes
 # from error-severity diagnostics alone, so they do not fail the run. This line
 # silences the noise — it is not what made the scheduled run red.
+#
+# RUSTSEC-2026-0724 is not one of those: it is a vulnerability on a crate that
+# arrives transitively and is detected normally, so it is load-bearing like any
+# other entry.
 #
 # Two costs, stated. `allow` also silences `yanked-not-detected`, the same
 # "nothing matched" report for a yanked entry. And `advisory-withdrawn` only
@@ -46,6 +50,8 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "zvariant is unmaintained as a standalone crate (merged into zbus 6). Reached via eframe > egui-winit > accesskit_winit > accesskit_unix (Linux screen reader support), whose latest release still pins zbus ^5.19 and atspi ^0.29. Drop when accesskit_unix moves to zbus 6." },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names is unmaintained as a standalone crate (merged into zbus 6). Same path and reason as RUSTSEC-2026-0370." },
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is unmaintained as a standalone crate (merged into zbus 6). Same path and reason as RUSTSEC-2026-0370." },
+    # Vulnerability: local attack vector, availability only, and no upgrade this tree can take yet.
+    { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 stops reading the connection on an unknown message header field, cutting the program off the bus (local, availability only; patched in 6.9.0). Reached via eframe > egui-winit > accesskit_winit > accesskit_unix, which pins zbus ^5.19. Drop when accesskit_unix moves to zbus 6 (corundum-framework #192)." },
 ]
 
 [licenses]
