@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-mcp-v0.5.1...sapphire-ledger-mcp-v0.5.2) - 2026-12-24
+
+### Fixed
+
+- *(ledger)* a load-time refusal is 500, not 400
+- *(ledger)* a failed query reports the query's fault, not the ledger's
+
+### Other
+
+- *(deps)* bump the cargo group across 1 directory with 2 updates
+- *(ledger)* say how query_status tells the two failures apart
+- *(ledger)* the 500 case breaks the read, not the query's reference
+- origin/main into feat/grafana-series
+- origin/main into feat/grafana-series
+- *(mcp)* run_query_series, shared by the method and other callers
+
 ## [0.5.1](https://github.com/sapphire-turtle/sapphire-ledger/compare/sapphire-ledger-mcp-v0.5.0...sapphire-ledger-mcp-v0.5.1) - 2026-12-17
 
 ### Other

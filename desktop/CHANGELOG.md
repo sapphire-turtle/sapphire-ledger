@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/sapphire-turtle/sapphire-ledger/compare/v0.6.1...v0.6.2) - 2026-12-24
+
+### Fixed
+
+- *(deps)* hold egui_plot at 0.38, the version that renders with egui 0.37
+
+### Other
+
+- Merge pull request #121 from sapphire-turtle/maintain/sapphire-ledger-117-corundum-egui
+- *(deps)* bump the cargo group across 1 directory with 2 updates
+- *(deps)* pin the corundum family at 0.13.2 so a 0.13.3 lock cannot split egui
+
 ## [0.6.1](https://github.com/sapphire-turtle/sapphire-ledger/compare/v0.6.0...v0.6.1) - 2026-12-17
 
 ### Added
