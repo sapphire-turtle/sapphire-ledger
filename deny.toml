@@ -52,6 +52,8 @@ ignore = [
     { id = "RUSTSEC-2026-0372", reason = "zvariant_derive is unmaintained as a standalone crate (merged into zbus 6). Same path and reason as RUSTSEC-2026-0370." },
     # Vulnerability: local attack vector, availability only, and no upgrade this tree can take yet.
     { id = "RUSTSEC-2026-0724", reason = "zbus 5.19.0 stops reading the connection on an unknown message header field, cutting the program off the bus (local, availability only; patched in 6.9.0). Reached via eframe > egui-winit > accesskit_winit > accesskit_unix, which pins zbus ^5.19. Drop when accesskit_unix moves to zbus 6 (corundum-framework #192)." },
+    { id = "RUSTSEC-2026-0740", reason = "zbus 5.19.0 lets one bus message make a service use up to 3 GiB, end its connection or panic it (local, availability only; patched in 6.9.0). Same zbus 5.19.0 and same path as RUSTSEC-2026-0724." },
+    { id = "RUSTSEC-2026-0741", reason = "zbus 5.19.0 lets untrusted data use up memory or cause a panic (local, availability only; patched in 6.9.0). Same zbus 5.19.0 and same path as RUSTSEC-2026-0724." },
 ]
 
 [licenses]
