@@ -33,14 +33,12 @@ rust_decimal = { version = "1", features = ["serde", "serde-with-str"] }
 # features off the framework's persistent store silently falls back to
 # in-memory otherwise.
 sapphire-framework = { version = "0.31.0", default-features = false }
-# The corundum family is held at 0.13.2 on purpose. 0.13.3 moved to egui/eframe 0.38,
-# but the published sapphire-framework-gui (0.30.1 and 0.31.0 alike) still asks for
-# corundum-framework-gui ^0.13.2 and egui 0.37, so a 0.13.3 lock puts two egui in the
-# graph: sapphire-framework-gui compiles against 0.37 while the trait it implements comes
-# from corundum's 0.38 re-export, and the desktop build fails with hundreds of
-# E0053/E0599 Ui-type mismatches. These are exact pins, so even a bare
-# `cargo update` cannot move the family past 0.13.2.
-# sapphire-framework#473 moves the framework to egui 0.38; when that lands, take 0.13.3 too.
+# The corundum family moves with the framework's egui. 0.13.3 raised it to 0.38, and
+# sapphire-framework 0.31.0 asks for corundum-framework-gui ^0.13.3 and egui 0.38, so a
+# 0.13.2 pin here puts two egui in the graph: the framework compiles against 0.38 while the
+# trait it implements comes from corundum's 0.37 re-export, and the desktop build fails with
+# hundreds of E0053/E0599 Ui-type mismatches (#117). These are exact pins, so a bare
+# `cargo update` cannot move the family on its own.
 corundum-framework-platform = "=0.13.3"
 corundum-framework-build = "=0.13.3"
 # The framework's methods every app server serves, under the ledger's own API.
