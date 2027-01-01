@@ -43,7 +43,7 @@ sapphire-ledger-api = { path = "../crates/sapphire-ledger-api", version = "4.0.1
 # workspace does not carry yet -- the framework gui is on egui 0.37 -- so it is
 # held at 0.38, the version that renders with the framework's egui. Bump it
 # with sapphire-framework's move to egui 0.38, not before.
-egui_plot = "0.38"
+egui_plot = "0.39"
 jiff.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
